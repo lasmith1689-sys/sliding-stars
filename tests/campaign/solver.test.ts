@@ -10,7 +10,7 @@ import { parseCampaignState } from '../../src/campaign/schema';
 
 const limits={maxNodes:3000,maxDepth:2,maxMilliseconds:15000};
 it('solves the authored two-action rescue with a deterministic booster-free replay',()=>{
-  const level=getAuthoredLessonLevel(2)!;
+  const level=getAuthoredLessonLevel(4)!;
   const result=solveCampaign(level,limits);
   expect(result.status).toBe('solved');
   if(result.status!=='solved')throw new Error(result.status);
@@ -41,7 +41,7 @@ it('bounds a genuine looping carrier even though complete-state counters prevent
 });
 
 it('treats every budget cutoff as unresolved and rejects unbounded limits',()=>{
-  const level=getAuthoredLessonLevel(2)!;
+  const level=getAuthoredLessonLevel(3)!;
   for(const budget of [{maxNodes:0},{maxDepth:0},{maxMilliseconds:0}])
     expect(solveCampaign(level,{...limits,...budget}).status).toBe('timeout');
   for(const budget of [{maxNodes:Infinity},{maxDepth:-1},{maxMilliseconds:NaN}])
@@ -49,7 +49,7 @@ it('treats every budget cutoff as unresolved and rejects unbounded limits',()=>{
 });
 
 it('fingerprints RNG and pending queue values after genuine state serialization',()=>{
-  const state=parseCampaignState(JSON.parse(JSON.stringify(loadCampaignLevel(getAuthoredLessonLevel(2)!))));
+  const state=parseCampaignState(JSON.parse(JSON.stringify(loadCampaignLevel(getAuthoredLessonLevel(3)!))));
   expect(hashState({...state,rngState:state.rngState+1})).not.toBe(hashState(state));
   expect(hashState({...state,pendingTransfers:[{crewId:state.crew[0]!.id,destinationId:'later'}]})).not.toBe(hashState(state));
 });

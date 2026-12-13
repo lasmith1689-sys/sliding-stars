@@ -204,33 +204,11 @@ export class Animator {
         case 'survivorHoused': {
           const node = v.survivorNode(e.id);
           if (node) {
-            // boarding: walk to the nearest shuttle, shrink into the hatch, hatch flash
-            let target: { x: number; y: number } | null = null;
-            let best = Infinity;
-            for (let r = 0; r < finalState.rows; r++)
-              for (let c = 0; c < finalState.cols; c++)
-                if (finalState.grid[r]![c]?.kind === 'dome') {
-                  const p = v.cellCenter(r, c);
-                  const d = Math.abs(p.x - node.x) + Math.abs(p.y - node.y);
-                  if (d < best) { best = d; target = p; }
-                }
-            if (target) {
-              await animate(node, { x: target.x, y: target.y + ts * 0.15 }, 260, outQuad);
-              await animate(node.scale, { x: 0.1, y: 0.1 }, 180, inQuad);
-              flash(this.layers.fx, target.x, target.y, ts * 0.7);
-              burst(this.layers.fx, target.x, target.y - ts * 0.2, ts * 0.7, 0xffe066, 10);
-              // shuttle acknowledges: happy hop
-              const shuttleSp = v.pieceAt(
-                Math.round((target.y - v.layout.originY - ts / 2) / (ts + v.layout.gap)),
-                Math.round((target.x - v.layout.originX - ts / 2) / (ts + v.layout.gap)),
-              );
-              if (shuttleSp) {
-                await animate(shuttleSp, { y: shuttleSp.y - ts * 0.1 }, 90, outQuad);
-                await animate(shuttleSp, { y: shuttleSp.y + ts * 0.1 }, 110, inQuad);
-              }
-            } else {
-              await animate(node, { alpha: 0 }, 250, outQuad);
-            }
+            // Celebrate at the rescue location, including landings far from a station.
+            const { x, y } = node;
+            await animate(node, { y: y - ts * .14 }, 140, outQuad);
+            burst(this.layers.fx, x, y - ts * .14, ts * .7, 0xffe066, 10);
+            await animate(node, { y, alpha: 0 }, 230, inQuad);
             // do NOT destroy here — syncFrom(finalState) removes housed survivors
             // (destroying twice throws a Pixi error)
           }

@@ -1,4 +1,5 @@
 // Build-time delivery compression only. Original artwork is never modified.
+import {terrainSvg} from './terrain.mjs';
 import sharp from 'sharp';
 import {mkdir,readdir,stat,readFile,writeFile} from 'node:fs/promises';
 import {resolve,dirname} from 'node:path';
@@ -6,6 +7,10 @@ import {createHash} from 'node:crypto';
 import {CAMPAIGN_ASSETS} from '../src/assets/campaign-manifest.ts';
 const root=resolve(import.meta.dirname,'..'),input=resolve(root,'public/art'),output=resolve(root,'public/optimized');
 await mkdir(output,{recursive:true});
+await sharp(resolve(root,'scripts/orbit.svg')).webp({quality:94}).toFile(resolve(output,'orbit-sky.webp'));
+for(let i=0;i<5;i++){
+ await sharp(terrainSvg(i)).webp({lossless:true}).toFile(resolve(output,`orbit-${i+1}.webp`));
+}
 let before=0,after=0;
 for(const file of await readdir(input)){
  if(!file.endsWith('.png'))continue;

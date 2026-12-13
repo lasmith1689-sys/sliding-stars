@@ -1,7 +1,7 @@
 import { applyGravity } from './gravity';
 import { resolveMatchesOnce } from './resolve';
 import { ensureLegalMoves } from './shuffle';
-import { doorCell } from './dome';
+import { stationSides } from './dome';
 import { isLegalSwap } from './moves';
 import type { GameEvent, PointReason } from './events';
 import type { BoardState, Pos, Tier } from './types';
@@ -230,12 +230,11 @@ function roverPassable(s: BoardState, r: number, c: number): boolean {
  * the rider — rovers are safe platforms, so their riders never drift.
  */
 function advanceRovers(s: BoardState, events: GameEvent[]): void {
-  // rovers ferry their rider to a station's DOOR cell (the only rescue spot)
   const targets: Pos[] = [];
   for (let r = 0; r < s.rows; r++)
     for (let c = 0; c < s.cols; c++) {
       const p = s.grid[r]![c];
-      if (p?.kind === 'dome') targets.push(doorCell(r, c, p.facing));
+      if (p?.kind === 'dome') targets.push(...stationSides({r,c}));
     }
   if (targets.length === 0) return;
   for (const rv of s.rovers) {
@@ -289,41 +288,32 @@ export function settle(s: BoardState, events: GameEvent[], tickNeeds: boolean): 
   }
   // Re-evaluate every survivor against the tile they are now on:
   //  - a space station (dome): RESCUED (they're home)
-  //  - solid living land (tier >= 4) or a raft/pod: safe, timer paused, but NOT
-  //    rescued yet — they still need a station (like Sliding Seas' huts)
+  //  - solid ground completes the rescue. A pod pauses the timer.
   //  - a dangerous space tile (1-3): drifting, rescue timer runs
   for (const sv of s.survivors) {
     if (sv.state === 'housed' || sv.state === 'lost') continue;
     if (s.rovers.some((rv) => rv.riderId === sv.id)) continue; // safe aboard a rover
     const p = s.grid[sv.r]![sv.c];
     if (!p) continue;
-    if (p.kind === 'dome') {
+    if (p.kind === 'dome' || (p.kind === 'tile' && p.tier >= 4)) {
       sv.state = 'housed'; sv.need = null; s.rescued++;
       events.push({ type: 'survivorHoused', id: sv.id });
     } else if (p.kind === 'pod') {
       if (sv.state === 'swimming') events.push({ type: 'survivorGrounded', id: sv.id });
       sv.state = 'inPod'; sv.need = null;
-    } else if (p.kind === 'tile' && p.tier >= 4) {
-      if (sv.state === 'swimming') events.push({ type: 'survivorGrounded', id: sv.id });
-      sv.state = 'grounded'; sv.need = null; // safe on land, waiting for a station
     } else {
       if (sv.state !== 'swimming') sv.state = 'swimming';
       if (!sv.need) sv.need = { type: 'rescue', movesLeft: s.needMoves };
     }
   }
-  // Rescue happens only at a station's DOOR cell. A survivor standing on the
-  // station tile itself was already housed in the loop above (p.kind === 'dome'),
-  // which keeps a survivor fused into the house from being stranded there.
-  const doorAt = new Set<string>();
+  const inRange = new Set<string>();
   for (let r = 0; r < s.rows; r++)
-    for (let c = 0; c < s.cols; c++) {
-      const p = s.grid[r]![c];
-      if (p?.kind === 'dome') { const d = doorCell(r, c, p.facing); doorAt.add(`${d.r},${d.c}`); }
-    }
+    for (let c = 0; c < s.cols; c++)
+      if (s.grid[r]![c]?.kind === 'dome')
+        for (const side of stationSides({r,c})) inRange.add(`${side.r},${side.c}`);
   for (const sv of s.survivors) {
     if (sv.state === 'housed' || sv.state === 'lost') continue;
-    // rover riders included: a rover delivers its rider onto a station's door cell
-    if (doorAt.has(`${sv.r},${sv.c}`)) {
+    if (inRange.has(`${sv.r},${sv.c}`)) {
       sv.state = 'housed'; sv.need = null; s.rescued++;
       events.push({ type: 'survivorHoused', id: sv.id });
     }

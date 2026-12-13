@@ -58,18 +58,7 @@
         "r": 1,
         "c": 3
       }
-    },
-    {
-      "type": "swap",
-      "from": {
-        "r": 2,
-        "c": 2
-      },
-      "to": {
-        "r": 3,
-        "c": 2
-      }
     }
   ],
-  "finalHash": "0b2039411ef588e7"
+  "finalHash": "a4d2e8cd97489c0c"
 }

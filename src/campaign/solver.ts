@@ -4,7 +4,6 @@ import { hashState } from './engine/hash';
 import { loadCampaignLevel } from './engine/load';
 import { transition } from './engine/turn';
 import { validateCandidate } from './validator';
-import { doorCell } from '../core/dome';
 import {parseCampaignState} from './schema';
 export interface SearchLimits {maxNodes:number;maxDepth:number;maxMilliseconds:number}
 export type SolveResult={status:'solved';trace:SolutionTrace}|{status:'timeout'|'exhausted';explored:number};
@@ -17,9 +16,9 @@ function objectiveDistance(state:CampaignState):number {
     const target=goal.eligible.type==='ids'?goal.eligible.ids.length:goal.eligible.target;
     distance+=Math.max(0,target-(state.goalProgress.find(p=>p.goalId===goal.id)?.completedIds.length??0))*100;
   }
-  const doors=state.pieces.flatMap(p=>p.kind==='station'?[doorCell(p.at.r,p.at.c,p.facing)]:[]);
+  const targets=state.pieces.flatMap(p=>p.kind==='station'?[p.at]:[]);
   for(const crew of state.crew.filter(c=>c.status==='active')){
-    if(doors.length)distance+=Math.min(...doors.map(p=>Math.abs(p.r-crew.at.r)+Math.abs(p.c-crew.at.c)));
+    if(targets.length)distance+=Math.min(...targets.map(p=>Math.abs(p.r-crew.at.r)+Math.abs(p.c-crew.at.c)));
   }
   return distance;
 }

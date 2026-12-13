@@ -16,7 +16,8 @@ it('eligible wave guests start twenty on safe arrival after the tick; an occupie
   if(final.events.some(event=>event.type==='shelter'&&event.crewId==='wave-b-crew-0'&&event.phase==='started'))secondStart=final;
   expect(final.state.pieces.find(piece=>piece.id==='tile-2-4')).toMatchObject({kind:'station',at:{r:2,c:4}});
  }
- expect(secondStart).toBeDefined();expect(secondStart!.state.crew.find(crew=>crew.id==='wave-b-crew-0')).toMatchObject({shelterStarted:true,shelterMoves:20,rescueMoves:null});
+ expect(secondStart).toBeDefined();
+ expect(secondStart!.state.crew.find(c=>c.id==='wave-b-crew-0')).toMatchObject({status:'active',shelterMoves:20});
  expect(final.state.status).toBe('won');expect(final.state.crew).toHaveLength(2);expect(final.state.crew.every(c=>c.status==='housed'&&c.shelterStarted&&c.shelterMoves===null&&c.rescueMoves===null)).toBe(true);
  expect(events.filter(event=>event.type==='shelter'&&event.crewId==='wave-b-crew-0'&&event.phase==='started')).toEqual([expect.objectContaining({type:'shelter',crewId:'wave-b-crew-0',phase:'started',allowance:20})]);expect(final.state.mechanics.find(m=>m.id==='shelter')).toMatchObject({startedCrewIds:['wave-a-crew-0','wave-b-crew-0']});
 });

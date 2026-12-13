@@ -31,7 +31,7 @@ it('CLI solves to disk, replays in a fresh process, rejects tampering and blocks
   const run=(name:string,args:string[])=>spawnSync(process.execPath,[resolve(`scripts/campaign/${name}.mts`),...args],{encoding:'utf8',timeout:60000});
   try{
     const file=join(directory,'proof.json');
-    const solve=run('solve',['--lesson','2','--maxNodes','3000','--maxDepth','2','--maxMilliseconds','15000','--out',file]);
+    const solve=run('solve',['--lesson','4','--maxNodes','3000','--maxDepth','2','--maxMilliseconds','15000','--out',file]);
     expect(solve.status,solve.stderr||solve.stdout).toBe(0);
     const result=JSON.parse(solve.stdout);
     expect(result.status).toBe('solved');expect(result.freshProcess.pid).not.toBe(process.pid);
@@ -43,7 +43,7 @@ it('CLI solves to disk, replays in a fresh process, rejects tampering and blocks
     const empty=run('validate',['--release',directory,'--traces',directory]);
     expect(empty.status).toBe(1);const report=JSON.parse(empty.stdout);
     expect(report.status).toBe('failed');expect(report.issues.filter((i:{code:string})=>i.code==='missing-chapter')).toHaveLength(20);
-    const timeout=run('report',['--lesson','2','--maxNodes','0']);
+    const timeout=run('report',['--lesson','4','--maxNodes','0']);
     expect(timeout.status).toBe(1);expect(JSON.parse(timeout.stdout).issues.some((i:{code:string})=>i.code==='unresolved')).toBe(true);
   }finally{rmSync(join(directory,'proof.json'),{force:true});rmdirSync(directory);}
 },60000);

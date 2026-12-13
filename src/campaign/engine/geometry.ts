@@ -4,6 +4,7 @@ import { CampaignContentError } from './context';
 import { blocksTerrain,pieceAt } from './occupancy';
 export const cellKey=(p:Pos):string=>`${p.r},${p.c}`;
 export const sameCell=(a:Pos,b:Pos):boolean=>a.r===b.r&&a.c===b.c;
+export const withinReach=(a:Pos,b:Pos):boolean=>Math.abs(a.r-b.r)+Math.abs(a.c-b.c)<=1;
 export function activeCell(geometry:GeometryDef,at:Pos):boolean {
   return geometry.mask[at.r]?.[at.c]===true&&!geometry.inactiveCells.some(p=>sameCell(p,at));
 }

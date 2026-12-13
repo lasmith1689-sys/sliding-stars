@@ -16,15 +16,17 @@ export const RETIRED_BETA_CAMPAIGN_IDS:readonly number[]=Object.freeze([376,377,
 
 // Vite includes only committed content. An absent chapter is never generated at runtime.
 const chapters=import.meta.glob<unknown>('./content/chapter-*.json',{import:'default'});
+export async function getCampaignChapter(chapterId:number):Promise<CampaignLevel[]>{
+  const load=chapters[`./content/chapter-${String(chapterId).padStart(2,'0')}.json`];
+  if(!load)throw new Error(`Missing campaign chapter ${chapterId}`);
+  return parseCampaignChapter(await load(),chapterId);
+}
 export async function getCampaignLevel(id:number):Promise<CampaignLevel>{
   chapterForLevel(id); // Preserve the canonical 1–1000 range contract.
   const fixed=betaById.get(id);
   if(fixed)return parseCampaignLevel(structuredClone(fixed));
-  const chapter=chapterForLevel(id),path=`./content/chapter-${String(chapter.id).padStart(2,'0')}.json`;
-  const load=chapters[path];
-  if(!load)throw new Error(`Missing campaign content: ${path} (level ${id})`);
-  const levels=parseCampaignChapter(await load(),chapter.id);
+  const levels=await getCampaignChapter(chapterForLevel(id).id);
   const level=levels.find(level=>level.id===id);
-  if(!level)throw new Error(`Missing campaign level ${id} in ${path}`);
+  if(!level)throw new Error(`Missing campaign level ${id}`);
   return level;
 }

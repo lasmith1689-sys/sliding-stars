@@ -2,16 +2,15 @@ import type {CampaignAction,CampaignState,CampaignEvent} from './types';
 import {legalActions} from './engine/actions';
 import {transition} from './engine/turn';
 import {safeTerrain} from './engine/needs';
-import {doorCell} from '../core/dome';
 import {activeCell} from './engine/geometry';
 import {blocksTerrain,pieceAt} from './engine/occupancy';
 
 /** A tie-breaker for positioning moves, not a proof of reachability. */
 function rescueDistance(state:CampaignState):number {
- const doors=state.pieces.flatMap(p=>p.kind==='station'?[doorCell(p.at.r,p.at.c,p.facing)]:[]).filter(at=>activeCell(state.geometry,at));
- if(!doors.length)return 0;
+ const targets=state.pieces.flatMap(p=>p.kind==='station'?[p.at]:[]).filter(at=>activeCell(state.geometry,at));
+ if(!targets.length)return 0;
  return state.crew.filter(c=>c.status==='active'&&!state.actors.some(a=>a.id===c.carrierId)&&!state.pieces.some(p=>p.kind==='cargo'&&p.id===c.carrierId))
-  .reduce((sum,c)=>sum+Math.min(...doors.map(at=>Math.abs(at.r-c.at.r)+Math.abs(at.c-c.at.c))),0);
+  .reduce((sum,c)=>sum+Math.min(...targets.map(at=>Math.abs(at.r-c.at.r)+Math.abs(at.c-c.at.c))),0);
 }
 
 /** Count irreversible steps toward a mechanism, never animation or raw points. */

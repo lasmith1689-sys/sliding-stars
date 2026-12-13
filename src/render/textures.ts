@@ -11,6 +11,8 @@ export type TextureSet = {
   pod: Texture;
   dome: Texture; // the rescue shuttle (safe zone)
   survivor: Texture;
+  /** Optional friendlier pose for crew who are safe and waiting for a ride home. */
+  survivorWave?: Texture;
   bubbleRescue: Texture;
   bubbleShelter: Texture;
   crystal: Texture;
@@ -512,6 +514,7 @@ const IMAGE_ASSETS: Array<{ file: string; apply: (set: TextureSet, tex: Texture)
   { file: 'home', apply: (s, t) => { s.dome = t; } }, // rescue destination = a HOME, not a rocket
   { file: 'rescue-shuttle', apply: (s, t) => { s.pod = t; } },
   { file: 'astronaut', apply: (s, t) => { s.survivor = t; } },
+  { file: 'astronaut-wave', apply: (s, t) => { s.survivorWave = t; } },
   { file: 'canister', apply: (s, t) => { s.canisterOverlay = t; } },
   { file: 'canister-cracked', apply: (s, t) => { s.canisterCracked = t; } },
   { file: 'canister-crumbling', apply: (s, t) => { s.canisterCrumbling = t; } },
@@ -541,7 +544,8 @@ export async function loadTextures(app: Application, tileSize: number, campaign=
   if(campaign)await Promise.all(CAMPAIGN_ASSETS.map(async asset=>{set.campaign![asset.id]=await Assets.load<Texture>(asset.deliveryPath);}));
   await Promise.all(IMAGE_ASSETS.map(async ({ file, apply }) => {
     try {
-      const tex = await Assets.load<Texture>(`optimized/${file}.webp`);
+      const name = campaign && file.startsWith('tile-') ? `orbit-${file[5]}` : file;
+      const tex = await Assets.load<Texture>(`optimized/${name}.webp`);
       if (tex) apply(set, tex);
     } catch {
       /* keep procedural fallback */

@@ -1,3 +1,4 @@
+import {updatePhase} from '../mechanics/phase';
 import type { CampaignAction,CampaignLevel,CampaignState,CampaignTransition,MechanicModule,TurnContext } from '../types';
 import { parseCampaignAction,parseCampaignEvents,parseCampaignState } from '../schema';
 import { campaignModules,selectModules } from '../mechanics/registry';
@@ -8,7 +9,7 @@ import { actorAt,blocksTerrain,crewAt,isRendezvousPassenger,isRendezvousPod,piec
 import { isLegalSwap,isLegalTranslation,legalActions } from './actions';
 import { moveActor,movePieces } from './transport';
 import { settle } from './settle';
-import { safeTerrain,tickNeeds } from './needs';
+import { safeTerrain,tickNeeds,stationTip } from './needs';
 import { creditGoals,goalsComplete,setStatus } from './goals';
 import { ensureLegalActions,shuffleTerrain } from './recovery';
 import { hashState } from './hash';
@@ -69,8 +70,8 @@ function runTransition(state:CampaignState,input:CampaignAction,available:readon
   try{action=parseCampaignAction(input);}catch{return reject('Malformed action');}
   if(action.type==='swap'&&!isLegalSwap(state,action.from,action.to))return reject(
     [action.from,action.to].some(at=>pieceAt(state,at)?.kind==='station')
-      ?'Stations stay fixed. Bring crew to the glowing side entrance.'
-      :'Make a match of three. Empty shuttles need a match; occupied shuttles can fly to a station entrance.',
+      ?stationTip(state)
+      :'Make a match of three. Only neighboring tiles can trade places.',
   );
   if(action.type==='translate'&&!isLegalTranslation(state,action.actorId,action.dr,action.dc))return reject('Carrier destination is blocked');
   const modules=selectModules(state.level,available),context=createContext(structuredClone(state)),draft=context.state;
@@ -118,7 +119,9 @@ function runTransition(state:CampaignState,input:CampaignAction,available:readon
   // Resolve its immediate cascade and safety before saving, without ticking
   // actors, environment or needs again.
   while(ensureLegalActions(context)){
-    settle(context,modules);creditGoals(context);
+    settle(context,modules);
+    if(ticking&&modules.some(m=>m.id==='phase'))updatePhase(context,true);
+    creditGoals(context);
     if(draft.status==='playing'&&goalsComplete(draft))setStatus(context,'won');
   }
   for(const module of modules)module.snapshot?.(context);

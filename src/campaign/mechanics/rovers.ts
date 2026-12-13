@@ -1,8 +1,7 @@
-import { doorCell } from '../../core/dome';
 import type { Pos } from '../../core/types';
 import type { MechanicModule } from '../types';
 import { emit,stableIds } from '../engine/context';
-import { sameCell } from '../engine/geometry';
+import { sameCell,withinReach } from '../engine/geometry';
 import { canMoveActor,moveActor } from '../engine/transport';
 export type RoversDef={id:'rovers';actorIds:string[]};
 export type RoversRuntime={id:'rovers';arrivedIds:string[]};
@@ -27,11 +26,11 @@ export const rovers:MechanicModule={id:'rovers',validate(level){
     const next=route.cells[actor.routeIndex+1]??(route.loop?route.cells[0]:undefined);
     if(next)moveActor(context,id,next);return;
   }
-  const targets=state.pieces.flatMap(p=>p.kind==='station'?[doorCell(p.at.r,p.at.c,p.facing)]:[]);
+  const targets=state.pieces.flatMap(p=>p.kind==='station'?[p.at]:[]);
   const queue:{at:Pos;first:Pos|null}[]=[{at:actor.at,first:null}],seen=new Set([`${actor.at.r},${actor.at.c}`]);
   for(let i=0;i<queue.length;i++){
     const {at,first}=queue[i]!;
-    if(targets.some(p=>sameCell(p,at))){if(first)moveActor(context,id,first);return;}
+    if(targets.some(p=>withinReach(p,at))){if(first)moveActor(context,id,first);return;}
     for(const next of [{r:at.r-1,c:at.c},{r:at.r,c:at.c+1},{r:at.r+1,c:at.c},{r:at.r,c:at.c-1}]){
       const key=`${next.r},${next.c}`;if(seen.has(key)||!canMoveActor(state,id,next))continue;
       seen.add(key);queue.push({at:next,first:first??next});

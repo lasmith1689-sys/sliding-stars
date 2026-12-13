@@ -1,5 +1,5 @@
+import {stationSides} from '../../core/dome';
 import type {Pos} from '../../core/types';
-import {doorCell} from '../../core/dome';
 import type {CampaignFixture,CampaignLevel,CampaignState,MechanicModule,TurnContext,ValidationIssue} from '../types';
 import {activeCell,cellKey,sameCell} from '../engine/geometry';
 import {actorAt,crewAt,fixtureBlocks,fixtureCells,pieceAt} from '../engine/occupancy';
@@ -26,7 +26,7 @@ function rawJellyTarget(state:CampaignState,source:JellyFixture):Pos|null {
   .sort((a,b)=>a.r-b.r||a.c-b.c);
  return candidates[0]??null;
 }
-/** A practice guest retains a path to at least one currently usable station door. */
+/** A practice guest retains every available station approach. */
 export function practiceRouteDisconnected(state:CampaignState):boolean {
  if(state.level.metadata.failurePolicy!=='no-failure'||!state.fixtures.some(f=>f.kind==='jelly'))return false;
  const stations=state.pieces.filter(p=>p.kind==='station');
@@ -39,12 +39,11 @@ export function practiceRouteDisconnected(state:CampaignState):boolean {
    ?!ignoreCoating&&f.coatedCells.some(p=>sameCell(p,at))
    :fixtureBlocks(f)&&fixtureCells(f).some(p=>sameCell(p,at)));
  };
- const reachable=(origin:Pos,guestId:string,doors:Pos[],ignoreCoating:boolean):boolean=>{
-  const targets=new Set(doors.filter(at=>passable(at,guestId,ignoreCoating)).map(cellKey));
-  if(!targets.size)return false;
+ const reachable=(origin:Pos,guestId:string,side:Pos,ignoreCoating:boolean):boolean=>{
+  if(!passable(side,guestId,ignoreCoating))return false;
   const seen=new Set([cellKey(origin)]),queue=[origin];
   for(let i=0;i<queue.length;i++){
-   const at=queue[i]!;if(targets.has(cellKey(at)))return true;
+   const at=queue[i]!;if(sameCell(at,side))return true;
    for(const next of [{r:at.r-1,c:at.c},{r:at.r,c:at.c-1},{r:at.r,c:at.c+1},{r:at.r+1,c:at.c}]){
     const key=cellKey(next);if(seen.has(key)||!passable(next,guestId,ignoreCoating))continue;
     seen.add(key);queue.push(next);
@@ -52,9 +51,9 @@ export function practiceRouteDisconnected(state:CampaignState):boolean {
   }
   return false;
  };
- const doors=stations.map(s=>doorCell(s.at.r,s.at.c,s.facing));
+ const targets=stations.flatMap(s=>stationSides(s.at));
  return state.crew.some(guest=>guest.status==='active'&&
-  reachable(guest.at,guest.id,doors,true)&&!reachable(guest.at,guest.id,doors,false));
+  targets.some(side=>reachable(guest.at,guest.id,side,true)&&!reachable(guest.at,guest.id,side,false)));
 }
 function blocksPracticeRoute(state:CampaignState,source:JellyFixture,at:Pos):boolean {
  if(state.level.metadata.failurePolicy!=='no-failure')return false;

@@ -1,4 +1,4 @@
-import type {CampaignFixture,CampaignLevel,CampaignState,MechanicModule,ValidationIssue} from '../types';
+import type {CampaignFixture,CampaignLevel,CampaignState,MechanicModule,TurnContext,ValidationIssue} from '../types';
 import {emit,stableIds} from '../engine/context';
 import {activeCell,gravitySegments,sameCell,validateGravityCoverage} from '../engine/geometry';
 import {actorAt,crewAt,pieceAt} from '../engine/occupancy';
@@ -65,9 +65,12 @@ export function phaseStateError(state:CampaignState):string|null {
  return null;
 }
 
-export const phase:MechanicModule={id:'phase',validate:validatePhase,finalize(context){
+// A recovery shuffle can clear an occupied passage after the ordinary phase
+// tick. Finish that pending closure without toggling any other passage.
+export function updatePhase(context:TurnContext,pendingOnly:boolean):void {
  const {state}=context,runtime=state.mechanics.find(m=>m.id==='phase');if(!runtime)return;
  for(const door of stableIds(state.fixtures.filter((f):f is PhaseDoor=>f.kind==='phase-door'))){
+  if(pendingOnly&&!door.closingPending)continue;
   const before=structuredClone(door),ledger=structuredClone(runtime);
   let cue:'opened'|'closed'|'pending'|null=null;
   if(!door.open){door.open=true;door.closingPending=false;cue='opened';}
@@ -81,4 +84,5 @@ export const phase:MechanicModule={id:'phase',validate:validatePhase,finalize(co
   if(JSON.stringify(ledger)!==JSON.stringify(runtime))emit(context,{type:'mechanic',before:ledger,after:runtime},group);
   emit(context,{type:'phase',doorId:door.id,at:door.at,phase:cue,open:door.open,closingPending:door.closingPending},group);
  }
-}};
+}
+export const phase:MechanicModule={id:'phase',validate:validatePhase,finalize(context){updatePhase(context,false);}};

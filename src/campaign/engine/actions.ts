@@ -26,15 +26,20 @@ export function isLegalTranslation(state:CampaignState,actorId:string,dr:number,
     actor?.kind==='tether'&&!actor.released&&canMoveActor(state,actorId,{r:actor.at.r+dr,c:actor.at.c+dc});
 }
 /** Non-consumable actions only; hints and booster-free replay share this definition. */
-export function legalActions(state:CampaignState):CampaignAction[] {
-  if(state.status!=='playing')return [];
-  const actions:CampaignAction[]=[];
+function* availableActions(state:CampaignState):Generator<CampaignAction> {
+  if(state.status!=='playing')return;
   for(let r=0;r<state.geometry.rows;r++)for(let c=0;c<state.geometry.cols;c++){
     // Directed actions: the destination is the preferred merge anchor.
-    const from={r,c};for(const to of [{r:r-1,c},{r,c:c-1},{r,c:c+1},{r:r+1,c}])if(isLegalSwap(state,from,to))actions.push({type:'swap',from,to});
+    const from={r,c};for(const to of [{r:r-1,c},{r,c:c-1},{r,c:c+1},{r:r+1,c}])if(isLegalSwap(state,from,to))yield {type:'swap',from,to};
   }
   for(const actor of stableIds(state.actors))for(const [dr,dc] of [[-1,0],[0,-1],[0,1],[1,0]] as const){
-    if(isLegalTranslation(state,actor.id,dr,dc))actions.push({type:'translate',actorId:actor.id,dr,dc});
+    if(isLegalTranslation(state,actor.id,dr,dc))yield {type:'translate',actorId:actor.id,dr,dc};
   }
-  return actions;
+}
+export function legalActions(state:CampaignState):CampaignAction[] {
+  return Array.from(availableActions(state));
+}
+/** Settling only needs to know whether to shuffle. Stop at the first playable move. */
+export function hasLegalAction(state:CampaignState):boolean {
+  return availableActions(state).next().done===false;
 }

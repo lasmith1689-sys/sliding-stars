@@ -1,0 +1,41 @@
+#panel .map-expeditions,#panel .expedition .launch,#panel .expedition .collect{
+ color:#25174d;background:linear-gradient(#fff5b7,#ffca59);box-shadow:inset 0 2px white,0 3px #c46c36,0 5px #201844;border:2px solid #1d1649}
+#panel .map-expeditions{margin:5px 12px 12px;font-size:16px;flex:none}
+#panel .expedition{padding:13px 16px 21px;text-align:center;background:linear-gradient(#22205c77,#272360eb 40%,#21194c),url(/optimized/orbit-sky.webp) center top/cover}
+.expedition :is(header,.launch,.sector,.circuit-foot,.wardrobe){display:flex;align-items:center;justify-content:space-between;gap:8px}
+#panel .expedition h1{font-size:clamp(19px,5.8vw,26px)}
+#panel .expedition h2{margin:18px 0 4px;color:#ffed94;font-size:19px}
+#panel .expedition p{color:#ebeaff;line-height:1.35;font-size:14px;margin:6px auto 13px;max-width:330px}
+#panel .expedition button{padding:4px;font-size:16px;background:linear-gradient(#686ccb,#42469c);border:1px solid #9794eb;box-shadow:0 3px #15113c}
+#panel .expedition :is(header,.sector) button{font-size:26px;width:44px;line-height:1}
+#panel .expedition .launch{width:100%;margin:14px auto;padding:4px 14px 4px 6px;font-size:21px;text-align:left}
+.expedition .launch img{width:20%;max-width:74px;margin:-6px 0}
+.expedition .launch small{display:block;font:800 13px Nunito,sans-serif}
+.sector{font:600 17px Fredoka,sans-serif;margin:12px 0}
+.patches{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
+#panel .expedition .patches button{font-size:23px;color:#ffed8b}
+#panel .expedition .patches button:disabled{opacity:.8;color:white;background:#151443}
+.patches small{display:block;font-size:13px}
+.patches i{display:inline-block;position:relative;background:#aeadde;width:17px;height:13px;border-radius:3px}
+.patches i:before{content:'';position:absolute;top:-8px;left:2px;border:3px solid #aeadde;border-radius:10px;width:7px;height:10px}
+.seal{display:inline-grid;place-items:center;border-radius:50%;border:2px dashed var(--metal);background:#1f195d;width:34px;height:34px;color:var(--metal);font:600 14px Fredoka}
+.wardrobe label{width:49%;text-align:left;font-size:13px;color:#cecfff}
+.wardrobe select{margin-top:4px;display:block;width:100%;color:white;padding:6px;border:1px solid #9995df;border-radius:12px;background:#393678;min-height:44px}
+.circuit{display:grid;grid-template-columns:repeat(7,1fr);width:min(100%,max(270px,100dvh - 302px));margin:12px auto;background:#110d38;box-shadow:0 0 0 4px #161345;border-radius:10px}
+#panel .expedition .circuit button{position:relative;aspect-ratio:1;min-height:0;min-width:0;padding:0;opacity:1;border:0;border-radius:15%;background:#37387b;box-shadow:inset 0 0 0 1px #161542;color:#aaaee7}
+#panel .expedition .circuit .lit{background:linear-gradient(#1f778b,#225190);color:#88fff3}
+#panel .expedition .circuit [data-cell="24"]{background:#bd6746;color:#fff3a1}
+.circuit svg{width:100%;display:block;transition:transform .2s cubic-bezier(.22,1.32,.58,1);overflow:visible}
+.still .circuit svg,.still .power span{transition:none}
+.circuit path{stroke:currentColor;stroke-width:6;fill:none;stroke-linejoin:round}
+.circuit circle,.circuit polygon{fill:currentColor;stroke:#383170;stroke-width:2}
+.circuit .lit :is(circle,polygon){fill:white;stroke:currentColor;filter:drop-shadow(0 0 3px currentColor)}
+.circuit polygon{fill:#fff698!important;stroke:#ffb928!important}
+.power{background:#12113e;border-radius:16px;overflow:hidden;position:relative;line-height:25px}
+.power span{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,#5148ca,#159887);transition:width .25s}
+.power strong{position:relative;text-shadow:0 1px 3px #121235}
+.circuit-foot button{flex:1}
+.prize{color:#ffe690;margin-top:12px;font:600 16px Fredoka,sans-serif}
+@media(max-width:350px),(max-height:610px){#panel .expedition{padding:8px 10px 12px}#panel .expedition .launch{font-size:17px;padding-right:9px}.expedition .launch small{font-size:12px}#panel .expedition p{font-size:13px;margin:6px auto}#panel .expedition h2{margin:11px 0 3px}.sector{margin:6px 0}.prize{margin-top:8px}}
+
+#panel .expedition .circuit .turn-next{outline:3px solid #ffe66b;outline-offset:-3px;z-index:1}

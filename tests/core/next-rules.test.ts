@@ -38,12 +38,12 @@ test('wormhole preserves frozen terrain and carries astronauts with their tiles'
   }
 });
 
-test('four dangerous tiles make a movable safe rescue pod', () => {
+test('four dangerous tiles upgrade twice under the rider', () => {
   const s = make(['2222','1345'], { survivors: [{r:0,c:2}] });
   const events: GameEvent[] = [];
   resolveMatchesOnce(s, {r:0,c:0}, events);
-  expect(s.grid[0]![0]).toEqual({kind:'pod'});
-  expect(events.some(e => e.type === 'podCreated')).toBe(true);
+  expect(s.grid[0]![0]).toEqual({kind:'tile',tier:4});
+  expect(events.some(e => e.type === 'podCreated')).toBe(false);
 });
 
 test('four safe ground tiles make a station without another terrain step', () => {

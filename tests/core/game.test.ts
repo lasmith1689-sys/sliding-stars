@@ -33,17 +33,17 @@ test('no-match swap snaps back and is not legal', () => {
   expect(res.events.some((e) => e.type === 'swapRejected')).toBe(true);
 });
 
-test('swimmer whose tile merges up to solid land becomes grounded (safe, not yet rescued)', () => {
+test('swimmer whose tile merges up to solid land is rescued on landing', () => {
   // survivor swims at (0,2) on tier 3; swap makes row0 = 3,3,3 -> merges to tier 4
-  // at anchor (0,1); the survivor rides onto solid land — safe, but needs a station
+  // at anchor (0,1); the survivor rides onto solid land
   const s = make({ tiles: ['313', '132', '245'], survivors: [{ r: 0, c: 2 }], needMoves: 10 });
   const res = trySwap(s, { r: 1, c: 1 }, { r: 0, c: 1 });
   expect(res.legal).toBe(true);
   const sv = res.state.survivors[0]!;
-  expect(sv.state).toBe('grounded');       // safe on land, waiting for a station
-  expect(res.state.rescued).toBe(0);
-  expect(res.state.status).toBe('playing');
-  expect(res.events.some((e) => e.type === 'survivorGrounded')).toBe(true);
+  expect(sv.state).toBe('housed');
+  expect(res.state.rescued).toBe(1);
+  expect(res.state.status).toBe('won');
+  expect(res.events.some((e) => e.type === 'survivorHoused')).toBe(true);
 });
 
 test('a survivor riding a living-land match onto the new station is rescued', () => {

@@ -1,7 +1,6 @@
 import { loadLevel } from './level';
 import { trySwap, type MoveResult } from './game';
 import type { BoardState, LevelDef, Pos } from './types';
-import {doorCell} from './dome';
 
 export type SolveResult = { solved: boolean; moves: number };
 
@@ -35,7 +34,7 @@ function score(res: MoveResult): number {
   const stations: Array<{ r: number; c: number }> = [];
   for (let r = 0; r < st.rows; r++)
     for (let c = 0; c < st.cols; c++)
-      {const piece=st.grid[r]![c];if(piece?.kind==='dome')stations.push(doorCell(r,c,piece.facing));}
+      {const piece=st.grid[r]![c];if(piece?.kind==='dome')stations.push({r,c});}
   for (const sv of st.survivors) {
     if (sv.state === 'housed' || sv.state === 'lost') continue;
     sc += 40 * tierAt(sv.r, sv.c); // higher ground under them = closer to a station

@@ -4,14 +4,15 @@ export type CampaignLayout=Layout & {topBand:number;bottomBand:number;compact:bo
 /** Shared reservations drive both the campaign DOM bands and canvas. vh already excludes safe areas. */
 export function computeCampaignLayout(rows:number,cols:number,vw:number,vh:number):CampaignLayout {
  const compact=vh<650,topBand=compact?84:132,bottomBand=compact?108:136;
- const tileSize=Math.min(88,(vw-24)/(cols+(cols-1)*.04),(vh-topBand-bottomBand)/(rows+(rows-1)*.04));
- const gap=tileSize*.04;
+ const tileSize=Math.min(cols<=3&&rows<=4?112:88,(vw-20)/(cols+(cols-1)*.018),(vh-topBand-bottomBand)/(rows+(rows-1)*.018));
+ const gap=tileSize*.018;
  return {tileSize,gap,originX:(vw-cols*tileSize-(cols-1)*gap)/2,originY:topBand+Math.max(0,(vh-topBand-bottomBand-rows*tileSize-(rows-1)*gap)/2),topBand,bottomBand,compact};
 }
 export function campaignCellAt(layout:Layout,mask:readonly (readonly boolean[])[],inactive:readonly {r:number;c:number}[],x:number,y:number):{r:number;c:number}|null {
  const {originX,originY,tileSize,gap}=layout,step=tileSize+gap;
- const c=Math.floor((x-originX)/step),r=Math.floor((y-originY)/step);
- if(r<0||c<0||!mask[r]?.[c]||inactive.some(p=>p.r===r&&p.c===c)||x>originX+c*step+tileSize||y>originY+r*step+tileSize)return null;
+ // Split narrow seams between neighbors. Keep the outside edge and holes inert.
+ const c=Math.floor((x-originX+gap/2)/step),r=Math.floor((y-originY+gap/2)/step);
+ if(r<0||c<0||!mask[r]?.[c]||inactive.some(p=>p.r===r&&p.c===c)||x<originX||y<originY||x>originX+(mask[r]!.length*step-gap)||y>originY+(mask.length*step-gap))return null;
  return {r,c};
 }
 

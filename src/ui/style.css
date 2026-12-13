@@ -40,3 +40,53 @@ h1,.panel-heading h1,.campaign-top,.campaign-turns>b,.wordmark{font-family:Fredo
 .campaign-compact #campaign-status{min-height:12px}
 .campaign-compact #campaign-coach{max-height:36px}
 @media(max-width:350px){#campaign-goals{font-size:11px}}
+
+/* Feel pass: home chip, Pepper beside the coaching line, paw ratings, richer win card. */
+#frame{animation:frame-in .4s ease-out}@keyframes frame-in{from{opacity:0}to{opacity:1}}
+.campaign-top-right{display:flex;align-items:center;gap:8px}
+#campaign-home-chip{pointer-events:auto;min-height:32px;padding:3px 11px;border-radius:16px;font-size:13px;font-weight:800;color:#d0ffe9;background:#1f3a4ecc;border:1px solid #8bdfbf66;letter-spacing:0}
+#campaign-home-chip.ready{color:#22304a;background:#ffe5a7;border-color:#fff3cf;animation:chip-glow 1.4s ease-in-out infinite}
+@keyframes chip-glow{0%,100%{box-shadow:0 0 0 0 #ffe5a788;transform:scale(1)}50%{box-shadow:0 0 0 7px #ffe5a700;transform:scale(1.06)}}
+.campaign-par{color:#ffdc99;font-style:normal}
+.campaign-compact #campaign-home-chip{min-height:20px;padding:0 8px;font-size:11px;line-height:18px}
+.coach-row{display:flex;align-items:center;justify-content:center;gap:8px}
+.coach-pepper{width:34px;height:34px;object-fit:contain;flex-shrink:0;transform-origin:50% 90%}
+.coach-pepper.bounce{animation:pepper-bounce .45s ease-out}
+@keyframes pepper-bounce{0%{transform:none}30%{transform:translateY(-7px) rotate(-8deg) scale(1.12)}60%{transform:translateY(0) rotate(5deg)}100%{transform:none}}
+.coach-row #campaign-coach{text-align:left;flex:0 1 auto}
+.campaign-compact .coach-pepper{width:26px;height:26px}
+.mission-complete{cursor:pointer}
+.mission-complete .win-pepper{width:112px;height:112px;animation:pepper-hop .7s ease-in-out infinite alternate}
+@keyframes pepper-hop{from{transform:translateY(0) rotate(-3deg)}to{transform:translateY(-9px) rotate(3deg)}}
+.mission-complete .paws{display:flex;justify-content:center;gap:10px;margin:10px 0 2px}
+.mission-complete .paw{width:44px;height:44px;opacity:.18;filter:grayscale(1)}
+.mission-complete .paw.earned{opacity:0;filter:none;animation:paw-stamp .38s cubic-bezier(.3,1.6,.5,1) forwards}
+@keyframes paw-stamp{from{opacity:0;transform:scale(2.2) rotate(-25deg)}to{opacity:1;transform:scale(1) rotate(-8deg)}}
+.mission-complete .win-stats{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin:8px 0}
+.mission-complete .win-stats span{font-size:14px;color:#eef4ff;background:#0b122766;border-radius:12px;padding:5px 11px}
+.mission-complete .win-stats b{color:#ffe5a7}
+.mission-complete p.win-home{font-size:14px;color:#c5d8ee;margin:8px 12px 12px}
+.mission-complete p.win-home.ready{color:#ffe5a7;font-weight:800}
+.mission-paws{display:flex;justify-content:center;gap:3px;margin-top:3px}
+.mission-paws i{width:7px;height:7px;border-radius:50%;background:#ffffff26}.mission-paws i.on{background:#ffdc99}
+@media(prefers-reduced-motion:reduce){#frame,.coach-pepper.bounce,.mission-complete .win-pepper,#campaign-home-chip.ready{animation:none}.mission-complete .paw.earned{animation:none;opacity:1}}
+
+/* Visual pass: watchers on the board rail, calmer header, Pepper's win-card moods. */
+.campaign-watch{position:absolute;left:0;right:0;display:flex;justify-content:center;align-items:flex-end;gap:2px;transform:translateY(-100%);pointer-events:none;z-index:1}
+.campaign-watch[hidden]{display:none}
+.campaign-watch img{height:var(--watch-size,56px);width:auto;object-fit:contain;transform-origin:50% 100%;animation:watch-sway 3.4s ease-in-out infinite alternate}
+.campaign-watch .watch-pepper{height:calc(var(--watch-size,56px)*.72);animation-duration:1.9s;animation-delay:-.6s}
+@keyframes watch-sway{from{transform:rotate(-2.5deg)}to{transform:rotate(2.5deg) translateY(-2px)}}
+#campaign-waves:empty{display:none}
+.goal-crew{display:inline-flex;align-items:center;gap:5px}.goal-crew img{width:22px;height:22px;object-fit:contain}
+.campaign-compact .goal-crew img{width:15px;height:15px}
+.pepper-stage{display:block;height:116px;position:relative}
+.mission-complete .paws-1 .win-pepper{animation:pepper-settle 1.6s ease-in-out infinite alternate}
+@keyframes pepper-settle{from{transform:translateY(0) scale(1)}to{transform:translateY(2px) scale(1.03,.97)}}
+.mission-complete .win-pepper{object-fit:contain}
+.mission-complete .paws-2 .win-pepper{transform-origin:50% 90%;animation:pepper-wag .3s ease-in-out infinite alternate}
+@keyframes pepper-wag{from{transform:rotate(-3deg) translateY(0)}to{transform:rotate(3deg) translateY(-6px)}}
+.mission-complete .paws-3 .win-pepper{width:136px;animation:pepper-zoomies 1.6s cubic-bezier(.4,0,.3,1) 1,pepper-hop .32s ease-in-out 1.6s infinite alternate}
+@keyframes pepper-zoomies{0%{transform:translateX(-170%) rotate(-6deg)}24%{transform:translateX(170%) rotate(-6deg)}25%{transform:translateX(170%) scaleX(-1) rotate(6deg)}50%{transform:translateX(-170%) scaleX(-1) rotate(6deg)}51%{transform:translateX(-170%) rotate(-6deg)}78%{transform:translateX(30%) translateY(-18px) rotate(-6deg)}100%{transform:none}}
+.mission-complete>div{overflow:hidden}
+@media(prefers-reduced-motion:reduce){.campaign-watch img,.mission-complete .win-pepper{animation:none!important}}

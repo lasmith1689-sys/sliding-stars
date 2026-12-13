@@ -1,4 +1,6 @@
-import {Container,Graphics,Sprite,Text,type Application,type Texture} from 'pixi.js';
+import {uniform} from '../residents';
+import {world} from '../../meta/worlds';
+import {Container,Graphics,Sprite,Text,Texture,type Application} from 'pixi.js';
 import type {Pos} from '../../core/types';
 import type {CampaignAction,CampaignEvent} from '../../campaign/types';
 import type {Layers} from '../app';
@@ -33,6 +35,35 @@ export class CampaignBoard {
  private parcel(node:Container,ts:number){const g=new Graphics();g.roundRect(-ts*.16,-ts*.1,ts*.32,ts*.22,3).fill(0xffebbb).stroke({color:0xeda532,width:2});g.rect(-ts*.03,-ts*.1,ts*.06,ts*.22).fill(0xf4a62e);node.addChild(g);}
  private waveSprite:Sprite|null=null;
  private moving=false;private breathTime=0;
+ private starId:string|null=null;
+ private star:Graphics|null=null;
+ markStar(id:string|null){
+  this.starId=id;
+  if(this.star&&!this.star.destroyed)this.star.destroy();
+  this.star=null;
+  const node=id?this.nodes.get(id):null;if(!node)return;
+  const ts=this.layout.tileSize,r=Math.max(9,ts*.175);
+  const star=new Graphics().star(0,0,5,r,r*.55).fill(0xffcc22)
+   .stroke({color:0x713360,width:Math.max(2,r*.25),join:'round'})
+   .star(0,0,5,r*.82,r*.42).fill(0xffdc37).stroke({color:0xfffbbe,width:1.7,join:'round'});
+  star.position.set(ts*.235,-ts*.24);node.addChild(star);this.star=star;
+ }
+ focus(cells:readonly Pos[],match=false,pivot?:Pos,impacts:readonly Pos[]=[]){
+  this.hints.clear();const ts=this.layout.tileSize;
+  for(const cell of impacts){
+   const p=this.cellCenter(cell);
+   this.hints.roundRect(p.x-ts*.45,p.y-ts*.45,ts*.9,ts*.9,ts*.17)
+    .fill({color:0xffd552,alpha:.15}).stroke({color:0xffdc56,width:3.5});
+  }
+  for(const cell of cells){
+   const p=this.cellCenter(cell),anchor=pivot&&pivot.r===cell.r&&pivot.c===cell.c;
+   this.hints.roundRect(p.x-ts*.47,p.y-ts*.47,ts*.94,ts*.94,ts*.14)
+    .fill({color:0xffffff,alpha:match?.21:.1})
+    .stroke({color:0x282069,width:6});
+   this.hints.roundRect(p.x-ts*.47,p.y-ts*.47,ts*.94,ts*.94,ts*.14)
+    .stroke({color:anchor?0xffffff:match?0xbaffee:0xffef87,width:anchor?5:3.5});
+  }
+ }
  private dragPositions=new Map<string,{x:number;y:number}>();private dragGeneration=0;
  /** Move terrain and its riders together; gameplay stays unchanged until release. */
  drag(from:Pos,to:Pos,progress:number):void {
@@ -52,6 +83,11 @@ export class CampaignBoard {
    for(const id of ids){const node=this.nodes.get(id);if(!node)continue;
     const position={x:start.x+(end.x-start.x)*progress,y:start.y+(end.y-start.y)*progress};
     node.position.set(position.x,position.y);this.dragPositions.set(id,position);
+    // The picked tile passes over its neighbor while both sets of riders stay visible.
+    if(node.parent&&a===from){
+     node.zIndex=this.scene.crew.some(c=>c.id===id)?3:1;
+     if(!this.reducedMotion())node.scale.set(1+.065*Math.sin(progress*Math.PI));
+    }else if(node.parent&&this.scene.crew.some(c=>c.id===id))node.zIndex=2;
    }
   }
  }
@@ -59,7 +95,7 @@ export class CampaignBoard {
   const positions=new Map(this.dragPositions),token=++this.dragGeneration;
   const start=performance.now();
   const step=()=>{if(token!==this.dragGeneration)return;const t=duration&&!this.reducedMotion()?Math.min(1,(performance.now()-start)/duration):1,ease=1-(1-t)**3;
-   for(const [id,a] of positions){const node=this.nodes.get(id),at=this.scene.entityPositions[id];if(node&&at){const b=this.cellCenter(at),p={x:a.x+(b.x-a.x)*ease,y:a.y+(b.y-a.y)*ease};node.position.set(p.x,p.y);this.dragPositions.set(id,p);}}
+   for(const [id,a] of positions){const node=this.nodes.get(id),at=this.scene.entityPositions[id];if(node&&at){const b=this.cellCenter(at),p={x:a.x+(b.x-a.x)*ease,y:a.y+(b.y-a.y)*ease};node.position.set(p.x,p.y);if(t===1){node.scale.set(1);node.zIndex=0;}this.dragPositions.set(id,p);}}
    if(t<1)requestAnimationFrame(step);else{this.moving=false;this.dragPositions.clear();}
   };step();
  }
@@ -67,10 +103,17 @@ export class CampaignBoard {
   const sprite=this.exitSprites.get(id),assetId:CampaignAssetId=`exit-${state}`,texture=this.textures.campaign?.[assetId];
   if(sprite&&texture)sprite.texture=texture;
  }
- constructor(private app:Application,layers:Layers,private textures:TextureSet,scene:CampaignScene,private reducedMotion:()=>boolean=()=>false,private vipPortrait:(id:string|null)=>string|null=id=>id){
+ constructor(private app:Application,layers:Layers,private textures:TextureSet,scene:CampaignScene,private reducedMotion:()=>boolean=()=>false,private vipPortrait:(id:string|null)=>string|null=id=>id,private theme=()=>world(1),private suit=()=>-1){
   this.scene=scene;this.layout=computeCampaignLayout(scene.geometry.rows,scene.geometry.cols,app.screen.width,app.screen.height);
   layers.board.addChild(this.frame);layers.actors.addChild(this.content);layers.fx.addChild(this.routes,this.currentArrows,this.hints);this.sync(scene);
-  app.ticker.add(ticker=>{this.breathTime+=ticker.deltaMS;if(this.moving)return;
+  app.ticker.add(ticker=>{this.breathTime+=ticker.deltaMS;
+   const still=this.reducedMotion();
+   if(this.star&&!this.star.destroyed)this.star.scale.set(still?1:1+.1*Math.sin(this.breathTime/225));
+   if(this.moving)return;
+   // Crew on their own feet bob gently, each a little out of step with the others.
+   for(const [i,crew] of this.scene.crew.entries())if(crew.status==='active'&&crew.carrierId===null){
+    const body=this.nodes.get(crew.id)?.children[0];if(body)body.y=still?0:Math.sin(this.breathTime/480+i*2.1)*this.layout.tileSize*.03;
+   }
    const dy=this.reducedMotion()?0:Math.sin(this.breathTime/650)*this.layout.tileSize*.009;
    for(const whale of this.scene.actors)if(whale.kind==='moonwhale'){
     const body=this.nodes.get(whale.id)?.children[0];if(body)body.y=dy;
@@ -94,7 +137,19 @@ export class CampaignBoard {
  private label(text:string,node:Container,y:number,size=11):void {const label=new Text({text,style:{fontFamily:'Nunito',fontSize:size,fontWeight:'800',fill:0xffffff,stroke:{color:0x111832,width:4}}});label.anchor.set(.5);label.y=y;node.addChild(label);}
  private entity(id:string,at:Pos,texture:Texture|undefined,scale:number,label?:string):Container {
   const node=new Container(),p=this.cellCenter(at),ts=this.layout.tileSize;node.position.set(p.x,p.y);this.nodes.set(id,node);this.content.addChild(node);
-  if(texture){const sprite=new Sprite(texture);sprite.anchor.set(.5);sprite.width=ts*scale;sprite.height=ts*scale;node.addChild(sprite);}
+  if(texture){
+   const sprite=new Sprite(texture);sprite.anchor.set(.5);sprite.width=ts*scale;sprite.height=ts*scale;node.addChild(sprite);
+   if(texture===this.textures.survivor)uniform(sprite,this.suit());
+   if(Object.values(this.textures.tile).includes(texture)){
+    const theme=this.theme();sprite.tint=theme.glaze;
+    if(theme.id>1){
+     const trim=new Graphics(),y=ts*scale*.35;
+     trim.moveTo(-y*.65,y).quadraticCurveTo(0,y*1.11,y*.65,y).stroke({color:theme.planet,width:ts*.034,alpha:.8,cap:'round'});
+     if(theme.id%2===0)trim.moveTo(-y*.32,y*.89).lineTo(y*.32,y*.89).stroke({color:theme.planet,width:ts*.021,alpha:.72,cap:'round'});
+     node.addChild(trim);
+    }
+   }
+  }
   if(label)this.label(label,node,ts*.32,Math.max(9,Math.min(12,ts*.19)));
   return node;
  }
@@ -112,7 +167,7 @@ export class CampaignBoard {
   this.mechanicMarkers.clear();this.repairSites.clear();this.rendezvousPads.clear();
   this.eventMarkers.clear();
   const mask=scene.geometry.mask.map((row,r)=>row.map((yes,c)=>yes&&!scene.geometry.inactiveCells.some(p=>p.r===r&&p.c===c)));
-  drawBoardFrame(this.frame,mask,this.layout);this.routes.clear();const ts=this.layout.tileSize;
+  drawBoardFrame(this.frame,mask,this.layout,true);this.routes.clear();const ts=this.layout.tileSize;
   for(const child of this.currentArrows.removeChildren())child.destroy();this.currentSprites.clear();
   for(const route of scene.geometry.routes){
    if(scene.currentRouteIds.includes(route.id)){
@@ -141,6 +196,16 @@ export class CampaignBoard {
    const marker=addRepairSite(node,index+1,index<actor.nextJob,ts);this.repairSites.set(job.id,marker);
   }
   for(const p of scene.pieces){
+   // A fixed obstruction has no rescue function on a supply-only board.
+   if(p.kind==='station'&&!scene.crew.length&&!scene.arrivals.length){
+    const node=this.entity(p.id,p.at,undefined,1);
+    const moon=new Graphics();
+    moon.circle(0,.05,.39).fill(0x151943).circle(0,0,.39).fill(0x545785)
+     .circle(-.02,-.045,.355).fill(0x898ab2).circle(-.07,-.09,.293).fill(0x9fa2c8);
+    for(const [x,y,r] of [[-.14,-.12,.112],[.12,.1,.082],[.15,-.16,.049],[-.16,.15,.044]] as const)
+     moon.circle(x,y+.018,r).fill(0xc7c9df).circle(x,y,r).fill(0x555985).circle(x,y+.025,r*.78).fill(0x7275a1);
+    moon.scale.set(ts);node.addChild(moon);continue;
+   }
    const magneticCargo=p.kind==='cargo'&&scene.fixtures.some(f=>f.kind==='magnet'&&f.cargoId===p.id);
    const texture=p.kind==='tile'?this.textures.tile[p.tier]:p.kind==='station'?this.textures.dome:p.kind==='cargo'&&(p.cargoKind==='kit'||magneticCargo)?undefined:p.kind==='cargo'&&p.cargoKind==='key'?this.textures.campaign?.['key-idle']:p.kind==='cargo'&&p.cargoKind==='harvest'?this.textures.campaign?.['garden-harvest']:this.textures.pod;
    const onBridge=scene.fixtures.some(f=>f.kind==='bridge'&&f.active&&f.cells.some(c=>c.r===p.at.r&&c.c===p.at.c));
@@ -148,21 +213,17 @@ export class CampaignBoard {
    if(p.kind==='cargo'&&p.cargoKind==='kit')addRepairKit(node,ts);
    else if(magneticCargo)addSupplyParcel(node,ts);
    if(p.kind==='pod'){
-    const aboard=p.passengerIds.length;
     const rendezvousShip=scene.rendezvous?.passengerIds.findIndex(id=>p.passengerIds.includes(id))??-1;
-    this.label(rendezvousShip>=0?`SHIP ${rendezvousShip+1}`:aboard?`${aboard} ABOARD`:'MATCH',node,ts*.36,Math.max(9,Math.min(11,ts*.17)));
-   }
-   // Keep playable dark terrain distinct from genuine holes without replacing art.
-   if(p.kind==='tile'&&!onBridge){
-    const edge=new Graphics(),color=[0,0x7187ba,0xa58cce,0xc1cde3,0x75ddb9,0xf6df8c][p.tier]!;
-    edge.roundRect(-ts*.49,-ts*.49,ts*.98,ts*.98,ts*.07).stroke({color,width:1.4,alpha:p.tier<=2?.68:.46});node.addChild(edge);
+    if(rendezvousShip>=0)this.label(`SHIP ${rendezvousShip+1}`,node,ts*.36,Math.max(9,Math.min(11,ts*.17)));
    }
    if(onBridge&&node.children[0])node.children[0].y=-ts*.18;
    if(p.kind==='station'){
-    const dir=p.facing==='left'?-1:1,g=new Graphics();g.roundRect(dir*ts*.43-ts*.07,-ts*.2,ts*.14,ts*.4,3).fill(0x102a3c).stroke({color:0xb3ffe3,width:2});node.addChild(g);
-    const entry={r:p.at.r,c:p.at.c+dir};if(mask[entry.r]?.[entry.c]){const xy=this.cellCenter(entry);this.routes.roundRect(xy.x-ts*.47,xy.y-ts*.47,ts*.94,ts*.94,8).stroke({color:0xc4ffe4,width:2});}
+    const base=new Graphics().roundRect(-ts*.5,-ts*.5,ts,ts,ts*.15).fill(0x303883).stroke({color:0x9facff,width:2});
+    node.addChildAt(base,0);
    }
   }
+
+  this.markStar(this.starId);
   for(const [index,exit] of scene.geometry.endpoints.filter(e=>e.kind==='exit').entries()){
    const p=this.cellCenter(exit.at),node=new Container();node.position.set(p.x,p.y);this.content.addChild(node);
    const asset=CAMPAIGN_ASSETS.find(a=>a.id==='exit-idle')!,texture=this.textures.campaign?.['exit-idle'];
@@ -207,7 +268,7 @@ export class CampaignBoard {
    const magnet=scene.fixtures.find(f=>f.kind==='magnet'&&f.dockId===dock.id);
    const at=this.cellCenter(dock.at),node=new Container();node.position.set(at.x,at.y);this.content.addChild(node);const returned=scene.returnedDockIds.includes(dock.id)||(magnet?.kind==='magnet'&&scene.magnetDeliveredIds.includes(magnet.cargoId));
    this.routes.roundRect(at.x-ts*.44,at.y-ts*.44,ts*.88,ts*.88,8).stroke({color:returned?0x9fffe0:0xffc46b,width:3});
-   if(returned)this.parcel(node,ts);this.label(magnet?`${returned?'DONE':'DOCK'} ${index+1}`:returned?'RETURNED':'SUPPLY DOCK',node,ts*.35,Math.max(9,ts*.14));
+   if(returned)this.parcel(node,ts);this.label(magnet?`${returned?'DONE':'DOCK'} ${index+1}`:returned?'RETURNED':ts<82?'DOCK':'SUPPLY DOCK',node,ts*.35,Math.max(9,ts*.14));
   }
   for(const nursery of scene.geometry.endpoints.filter(e=>e.kind==='nursery'&&e.active)){
    const complete=scene.arrivedNurseryIds.includes(nursery.id),at=this.cellCenter(nursery.at),node=new Container();node.position.set(at.x,at.y);this.content.addChild(node);
@@ -327,13 +388,13 @@ export class CampaignBoard {
    this.rendezvousPads.set(id,addRendezvousPad(node,index+1,rendezvousPadState(scene,index),ts));
   }
   const active=scene.crew.filter(c=>c.status==='active');
-  for(const crew of active){const riding=scene.actors.some(a=>a.id===crew.carrierId&&a.kind==='moonwhale'),aboard=scene.pieces.some(p=>p.id===crew.carrierId&&(p.kind==='pod'||p.kind==='cargo')&&p.passengerIds.includes(crew.id)),group=active.filter(c=>c.at.r===crew.at.r&&c.at.c===crew.at.c),i=group.indexOf(crew),node=this.entity(crew.id,crew.at,(this.vipPortrait(crew.vipId)?this.textures.station.vips[this.vipPortrait(crew.vipId)!]:undefined)??this.textures.survivor,riding?.43:group.length>1?.43:.65);
+  for(const crew of active){const riding=scene.actors.some(a=>a.id===crew.carrierId&&a.kind==='moonwhale'),aboard=scene.pieces.some(p=>p.id===crew.carrierId&&(p.kind==='pod'||p.kind==='cargo')&&p.passengerIds.includes(crew.id)),group=active.filter(c=>c.at.r===crew.at.r&&c.at.c===crew.at.c),i=group.indexOf(crew),node=this.entity(crew.id,crew.at,(this.vipPortrait(crew.vipId)?this.textures.station.vips[this.vipPortrait(crew.vipId)!]:undefined)??this.textures.survivor,riding?.43:group.length>1?.43:.58);
    const body=node.children[0]!;body.x=(Math.min(i,2)-(Math.min(group.length,3)-1)/2)*ts*.22;body.visible=i<3;
+
    if(riding)body.y=-ts*.35;
    if(scene.shelterCrewIds.includes(crew.id))this.shelterBadge(node,shelterVisualState(crew),ts);
    if(i===0)this.label(crewGroupLabel(group,riding||aboard),node,riding?-ts*.64:-ts*.39,Math.max(10,Math.min(13,ts*.2)));
   }
-  for(const crew of scene.crew.filter(c=>scene.shelterCrewIds.includes(c.id)&&(c.status==='housed'||c.status==='evacuated'))){const node=new Container(),p=this.cellCenter(crew.at);node.position.set(p.x,p.y);this.content.addChild(node);this.shelterBadge(node,'complete',ts);}
   for(const dock of scene.actors.filter(a=>a.kind==='dock')){
    const marker=new Container(),at=this.cellCenter(dock.entrance),g=new Graphics(),blocked=dockVisualState(scene,dock)==='waiting';
    marker.position.set(at.x,at.y);
@@ -354,7 +415,9 @@ export class CampaignBoard {
  }
  interpolate(from:CampaignScene,to:CampaignScene,progress:number,events:readonly CampaignEvent[]):void {
   this.moving=true;
-  const eased=1-(1-progress)**3;
+  const falling=events.some(e=>e.type==='refill')&&!this.reducedMotion();
+  const fall=Math.min(1,progress/.84);
+  const eased=falling?fall*fall+.038*Math.sin(Math.PI*Math.max(0,progress-.84)/.16):1-(1-progress)**3;
   for(const event of events)if(event.type==='relay'){
    const beacon=this.mechanicMarkers?.get(event.relayId);if(!beacon)continue;
    markerPulse(beacon,progress,this.reducedMotion());
@@ -397,8 +460,16 @@ export class CampaignBoard {
   }
   for(const event of events)if(event.type==='refill'){
    const piece=to.pieces.find(p=>p.id===event.pieceId);if(!piece||piece.kind!=='tile')continue;
-   const node=this.nodes.get(piece.id)??this.entity(piece.id,event.to,this.textures.tile[piece.tier],1),a=this.cellCenter(event.from),b=this.cellCenter(event.to);
-   node.position.set(this.reducedMotion()?b.x:a.x+(b.x-a.x)*eased,this.reducedMotion()?b.y:a.y+(b.y-a.y)*eased);node.alpha=progress;
+   const node=this.nodes.get(piece.id)??this.entity(piece.id,event.to,this.textures.tile[piece.tier],1);
+   const b=this.cellCenter(piece.at),head=this.cellCenter(event.to);
+   const depth=Math.max(...events.flatMap(e=>{
+    if(e.type!=='refill'||e.segmentId!==event.segmentId||e.to.r!==event.to.r||e.to.c!==event.to.c)return [];
+    const end=to.entityPositions[e.pieceId];return end?[Math.abs(end.c-e.from.c)+Math.abs(end.r-e.from.r)]:[];
+   }),1);
+   const pitch=this.layout.tileSize+this.layout.gap;
+   const a={x:b.x+(event.direction==='left'?depth*pitch:0),y:b.y-(event.direction==='down'?depth*pitch:0)};
+   const gap=event.direction==='down'?head.y-(a.y+(b.y-a.y)*eased):a.x+(b.x-a.x)*eased-head.x;
+   node.position.set(this.reducedMotion()?b.x:a.x+(b.x-a.x)*eased,this.reducedMotion()?b.y:a.y+(b.y-a.y)*eased);node.alpha=this.reducedMotion()?progress:Math.min(1,Math.max(0,1-gap/pitch));
   }
   for(const event of events)if(event.type==='key'&&event.phase==='opened'){
    const body=this.nodes.get(event.keyId)?.children[0],gate=this.nodes.get(event.gateId)?.children[0];
@@ -449,9 +520,36 @@ export class CampaignBoard {
    }
    if(progress<=.05)this.routes.moveTo(at.x-ts*.22,at.y-ts*.35).quadraticCurveTo(at.x+ts*.4,at.y-ts*.8,at.x,at.y).stroke({color:0xa5fff0,width:2});
   }
+  if(!this.reducedMotion()&&progress>.48&&events.some(e=>e.type==='merge')){
+   for(const e of events)if(e.type==='spawn'&&e.piece.kind!=='cargo'){
+    const p=e.piece,tex=p.kind==='tile'?this.textures.tile[p.tier]:p.kind==='station'?this.textures.dome:this.textures.pod;
+    if(p.kind==='station'&&!to.crew.length&&!to.arrivals.length)continue;
+    const node=this.nodes.get(p.id)??this.entity(p.id,p.at,tex,1);
+    const t=(progress-.48)/.52;
+    node.scale.set(1+(t-1)**2*(2.8*(t-1)+1.8));
+   }
+  }
+  const shuffle=events.some(e=>e.type==='shuffle');
   const departures=events.filter(e=>e.type==='remove'&&e.reason==='departure');
   for(const event of departures)if(event.type==='remove'&&event.piece.kind==='cargo')this.exitFrame(event.piece.destinationId,'departure');
-  for(const [id,node] of this.nodes){const a=from.entityPositions[id],b=to.entityPositions[id];if(a&&b){const start=this.dragPositions?.get(id)??this.cellCenter(a),end=this.cellCenter(b);node.position.set(start.x+(end.x-start.x)*eased,start.y+(end.y-start.y)*eased);}else if(a&&!b)node.alpha=1-progress;
+  for(const [id,node] of this.nodes){const a=from.entityPositions[id],b=to.entityPositions[id];if(a&&b&&shuffle&&(a.r!==b.r||a.c!==b.c)){
+    // A shuffle changes layout in one beat. Never fly riders across unrelated tiles.
+    const pos=this.cellCenter(progress<.5?a:b);
+    node.position.set(pos.x,pos.y);
+    if(!this.reducedMotion())node.alpha=Math.abs(2*progress-1);
+   }else if(a&&b){const start=this.dragPositions?.get(id)??this.cellCenter(a),end=this.cellCenter(b);if(this.dragPositions?.has(id))node.scale.set(1+(node.scale.x-1)*(1-eased));node.position.set(start.x+(end.x-start.x)*eased,start.y+(end.y-start.y)*eased);}else if(a&&!b)node.alpha=1-progress;
+   const homecoming=events.find(e=>e.type==='crew'&&e.crewId===id&&e.before?.status==='active'&&e.after?.status==='housed');
+   if(homecoming?.type==='crew'&&a&&!this.reducedMotion()){
+    // Celebrate at the actual landing cell. A distant station may belong
+    // to another route and must never attract a rescued sprite.
+    const start=this.cellCenter(a),hop=Math.sin(progress*Math.PI);
+    node.position.set(start.x,start.y-this.layout.tileSize*.13*hop);
+    node.scale.set(1+.14*hop);
+    node.alpha=Math.min(1,(1-progress)*3);
+    const body=node.children[0];
+    if(body instanceof Sprite&&this.textures.survivorWave&&body.texture===this.textures.survivor)body.texture=this.textures.survivorWave;
+    for(const label of node.children.slice(1))label.alpha=1-Math.min(1,progress*4);
+   }
    const magnetic=events.find((e):e is Extract<CampaignEvent,{type:'magnet'}>=>e.type==='magnet'&&e.cargoId===id&&e.phase!=='waiting');
    if(magnetic){const start=this.cellCenter(magnetic.from),end=this.cellCenter(magnetic.to);node.position.set(start.x+(end.x-start.x)*eased,start.y+(end.y-start.y)*eased);}
    const collected=events.find((e):e is Extract<CampaignEvent,{type:'repair'}>=>e.type==='repair'&&e.phase==='collected'&&e.kitId===id);
@@ -486,7 +584,8 @@ export class CampaignBoard {
     const whale=this.nodes.get(hop.fromCarrierId!)?.children[0],texture=this.textures.campaign?.['whale-ready'];if(whale instanceof Sprite&&texture)whale.texture=texture;
    }
    if(a&&!b&&!magnetic&&departures.some(e=>e.type==='remove'&&(e.piece.id===id||e.piece.kind==='cargo'&&e.piece.passengerIds.includes(id))))node.y=this.cellCenter(a).y+this.layout.tileSize*.22*eased;
-   const merge=events.find(e=>e.type==='merge'&&e.pieceIds.includes(id));if(merge?.type==='merge'){const at=this.cellCenter(merge.at);node.x+=(at.x-node.x)*eased;node.y+=(at.y-node.y)*eased;node.scale.set(1-progress*.3);}
+   const merge=events.find(e=>e.type==='merge'&&e.pieceIds.includes(id));if(merge?.type==='merge'){const at=this.cellCenter(merge.at);const start=a?this.cellCenter(a):at;
+    node.position.set(start.x+(at.x-start.x)*eased,start.y+(at.y-start.y)*eased);node.scale.set(1-.52*progress);node.alpha=Math.min(1,(1-progress)*3);}
    const label=this.cargoLabels.get(id);if(label){label.position.set(node.x+(label.label==='cargo-centered'?0:this.layout.tileSize*.3),node.y);label.alpha=node.alpha;}
   }
   for(const [id,marker] of this.dockMarkers){const a=from.actors.find((x):x is Extract<typeof x,{kind:'dock'}>=>x.id===id&&x.kind==='dock'),b=to.actors.find((x):x is Extract<typeof x,{kind:'dock'}>=>x.id===id&&x.kind==='dock');if(!a||!b)continue;
@@ -506,7 +605,11 @@ export class CampaignBoard {
   }
   const from=action.type==='swap'?action.from:this.scene.actors.find(a=>a.id===action.actorId)?.at;if(!from)return;
   const to=action.type==='swap'?action.to:{r:from.r+action.dr,c:from.c+action.dc},a=this.cellCenter(from),b=this.cellCenter(to),ts=this.layout.tileSize;
-  this.hints.roundRect(a.x-ts*.46,a.y-ts*.46,ts*.92,ts*.92,8).stroke({color:0xe4ffce,width:3});
-  this.hints.roundRect(b.x-ts*.46,b.y-ts*.46,ts*.92,ts*.92,8).fill({color:0xffe3a3,alpha:.13}).stroke({color:0xffe3a3,width:3});
+  this.focus([from,to]);
+  const x=(a.x+b.x)/2,y=(a.y+b.y)/2;
+  this.hints.circle(x,y,ts*.115).fill(0x2a2467).stroke({color:0xfff5a9,width:2});
+  const dx=(to.c-from.c)*ts*.05,dy=(to.r-from.r)*ts*.05;
+  this.hints.moveTo(x-dx*.5+dy,y-dy*.5-dx).lineTo(x+dx*.55,y+dy*.55)
+   .lineTo(x-dx*.5-dy,y-dy*.5+dx).stroke({color:0xfff5a9,width:Math.max(2,ts*.035),cap:'round',join:'round'});
  }
 }

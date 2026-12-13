@@ -190,6 +190,7 @@ const event:Decoder<CampaignEvent>=union<CampaignEvent>('type',{
   remove:object({...envelope,type:oneOf(['remove']),piece:value.piece,reason:oneOf(['merge','departure','consumed','booster'])}),
   crew:object({...envelope,type:oneOf(['crew']),crewId:value.id,before:nullable(value.crew),after:nullable(value.crew)}),
   arrival:object({...envelope,type:oneOf(['arrival']),arrivalId:value.id,before:oneOf(['pending']),after:oneOf(['admitted']),crewIds:array(value.id,1)}),
+  shuffle:object({...envelope,type:oneOf(['shuffle'])}),
   move:object({...envelope,type:oneOf(['move']),entityId:value.id,from:value.pos,to:value.pos,passengerIds:value.ids}),
   transfer:object({...envelope,type:oneOf(['transfer']),crewId:value.id,fromCarrierId:nullable(value.id),toCarrierId:nullable(value.id),from:value.pos,to:value.pos}),
   fixture:object({...envelope,type:oneOf(['fixture']),fixtureId:value.id,before:nullable(value.fixture),after:nullable(value.fixture)}),

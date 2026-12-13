@@ -17,7 +17,6 @@ export class BoardView {
   layout: Layout;
   private pieceSprites = new Map<string, Sprite>();
   private overlaySprites = new Map<string, Sprite>();
-  private domeDoors = new Map<string, Graphics>();
   private roverSprites = new Map<number, Sprite>();
   private survivorNodes = new Map<number, Container>();
   private bobT = 0;
@@ -176,42 +175,8 @@ export class BoardView {
       if (!seen.has(key)) { sp.destroy(); this.pieceSprites.delete(key); }
     }
     this.syncOverlays(state);
-    this.syncDomeDoors(state);
     this.syncRovers(state);
     this.syncSurvivors(state);
-  }
-
-  /** A lit doorway on each station's facing side — the only cell that rescues. */
-  private syncDomeDoors(state: BoardState): void {
-    const { tileSize } = this.layout;
-    const seen = new Set<string>();
-    for (let r = 0; r < state.rows; r++) {
-      for (let c = 0; c < state.cols; c++) {
-        const p = state.grid[r]![c];
-        if (p?.kind !== 'dome') continue;
-        const key = this.posKey(r, c);
-        seen.add(key);
-        let g = this.domeDoors.get(key);
-        if (!g) { g = new Graphics(); this.layers.actors.addChild(g); this.domeDoors.set(key, g); }
-        const { x, y } = this.cellCenter(r, c);
-        const dir = p.facing === 'left' ? -1 : 1;
-        const dw = tileSize * 0.2, dh = tileSize * 0.46;
-        const cx = x + dir * (tileSize * 0.5 - dw * 0.4);
-        g.clear();
-        g.roundRect(cx - dw / 2, y - dh / 2, dw, dh, 4).fill({ color: 0x0a1830 }).stroke({ color: 0x8fe3ff, width: 2, alpha: 0.95 });
-        g.roundRect(cx - dw / 2, y - dh / 2, dw, dh, 4).fill({ color: 0x8fe3ff, alpha: 0.18 }); // soft glow
-        const doorC=c+dir;
-        if(state.mask[r]?.[doorC]){
-          const entry=this.cellXY(r,doorC);
-          g.roundRect(entry.x+2,entry.y+2,tileSize-4,tileSize-4,8).stroke({color:0x94ffe5,width:2,alpha:.85});
-          const tipX=cx+dir*tileSize*.22;
-          g.moveTo(tipX+dir*6,y-5).lineTo(tipX,y).lineTo(tipX+dir*6,y+5).stroke({color:0xffffff,width:3});
-        }
-      }
-    }
-    for (const [key, g] of this.domeDoors) {
-      if (!seen.has(key)) { g.destroy(); this.domeDoors.delete(key); }
-    }
   }
 
   /** Draw rescue rovers under their rider (entity layer). */
@@ -398,7 +363,7 @@ export class BoardView {
     count.anchor.set(0.5);
     count.y = -tileSize * 0.54;
     node.addChild(count);
-    const safe=new Text({text:'SAFE',style:{fill:0xbdffda,fontSize:Math.max(9,tileSize*.14),fontWeight:'800',fontFamily:'system-ui',stroke:{color:0x17332e,width:3}}});
+    const safe=new Text({text:'LANDED',style:{fill:0xbdffda,fontSize:Math.max(9,tileSize*.14),fontWeight:'800',fontFamily:'system-ui',stroke:{color:0x17332e,width:3}}});
     safe.label='safe';safe.anchor.set(.5);safe.y=tileSize*.35;node.addChild(safe);
     return node;
   }

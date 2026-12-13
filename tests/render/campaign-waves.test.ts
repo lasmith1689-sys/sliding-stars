@@ -33,7 +33,7 @@ it('makes the independent149 lesson wait after its first terrain match, then fre
  }
  expect(secondAdmission).toBeDefined();expect(secondAdmission!.state.arrivals.map(a=>a.status)).toEqual(['admitted','admitted']);expect(secondAdmission!.state.status).toBe('playing');
  expect(secondAdmission!.state.crew[0]).toMatchObject({id:'wave-a-crew-0',at:{r:3,c:2},status:'housed'});
- expect(s.status).toBe('won');expect(s.crew).toHaveLength(2);expect(s.crew.every(crew=>crew.status==='housed'&&crew.at.r===3&&crew.at.c===2)).toBe(true);
+ expect(s.status).toBe('won');expect(s.crew).toHaveLength(2);expect(s.crew.map(c=>[c.status,c.at])).toEqual([['housed',{r:3,c:2}],['housed',{r:3,c:2}]]);
 });
 it('projects queue advancement and arriving crew exactly from typed events, including turn bookkeeping',()=>{
  const state=loadCampaignLevel(getAuthoredLessonLevel(147)!),result=transition(state,legalActions(state)[0]!);

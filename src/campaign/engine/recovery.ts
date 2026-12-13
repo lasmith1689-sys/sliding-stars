@@ -1,11 +1,11 @@
 import { createRng } from '../../core/rng';
 import type { CampaignPiece,TurnContext } from '../types';
-import { legalActions } from './actions';
+import { hasLegalAction } from './actions';
 import { actorAt,blocksTerrain } from './occupancy';
 import { activeCell,cellKey } from './geometry';
 import { terrainMatches } from './matches';
 import { movePieces } from './transport';
-import { CampaignContentError } from './context';
+import { CampaignContentError,emit } from './context';
 import { peelPracticeCoating,practiceRouteDisconnected } from '../mechanics/jelly';
 
 /** Shuffle only terrain within each connected movable region. Fixed layers never relocate. */
@@ -30,22 +30,25 @@ export function shuffleTerrain(context:TurnContext):boolean {
     if(!moves.some(m=>cellKey(m.to)!==cellKey(state.pieces.find(p=>p.id===m.id)!.at)))continue;
     const locations=new Map(moves.map(m=>[m.id,m.to]));
     const candidate={...state,pieces:state.pieces.map(p=>({...p,at:locations.get(p.id)??p.at}))};
-    if(terrainMatches(candidate).length||!legalActions(candidate).length)continue;
+    if(terrainMatches(candidate).length||!hasLegalAction(candidate))continue;
+    const group=context.events.length;
     if(!movePieces(context,moves))continue;
+    emit(context,{type:'shuffle'},group);
     state.rngState=rng.state();return true;
   }
   return false;
 }
-/** Returns whether practice assistance exposed terrain that needs immediate settling. */
+/** Shuffling can move a rider into reach. Settle again before saving the board. */
 export function ensureLegalActions(context:TurnContext):boolean {
   let peeled=false;
   if(context.state.status==='playing')while(practiceRouteDisconnected(context.state)&&peelPracticeCoating(context))peeled=true;
-  if(context.state.status!=='playing'||legalActions(context.state).length||shuffleTerrain(context))return peeled;
+  if(context.state.status!=='playing'||hasLegalAction(context.state))return peeled;
+  if(shuffleTerrain(context))return true;
   // Practice help is bounded by the number of coatings. Ordinary levels retain
   // the strict exhausted-recovery content error.
   while(peelPracticeCoating(context)){
     peeled=true;
-    if(legalActions(context.state).length||shuffleTerrain(context))return peeled;
+    if(hasLegalAction(context.state)||shuffleTerrain(context))return peeled;
   }
   throw new CampaignContentError('no non-consumable legal action; terrain recovery exhausted');
 }

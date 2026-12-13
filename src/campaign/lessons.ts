@@ -27,18 +27,18 @@ const teachingCopy={
   currents:{title:'A gentle orbital current',instruction:'After each move and every creature step, all pieces and their riders travel one arrow along the current together. The closing arrow returns to the first cell. A station or a blocked rider makes the entire loop wait.',artId:'current'},
   pups:{title:'Little paws, safe paths',instruction:'Each move lets a moon-pup take one shortest step over safe biospheres and habitats to its nursery. Low terrain, stations, pods and occupied cells block the route. Build or clear a safe path when it waits.',artId:'pup'},
   moonwhales:{title:'A moonwhale hello',instruction:'Match beside the whale to ask for a hop. It circles one stop each move and waits to release its guest until its marked landing is beside it and safe, or holds a pod.',artId:'whale'},
-  waves:{title:'A warm welcome',instruction:'Watch the finite shuttle queue. Crew arrive after the shown moves; a busy entry waits. Keep their landing safe, then guide them to a fixed station\'s glowing side entrance.',artId:'wave'},
+  waves:{title:'A warm welcome',instruction:'Watch the finite shuttle queue. Crew arrive after the shown moves; a busy entry waits. Keep their landing safe, then guide them to any side of a station.',artId:'wave'},
   exits:{title:'A gentle departure',instruction:'Match beneath a capsule to lower it into its marked exit. Passengers stay safe aboard; capsules move with gravity.',artId:'exit'},
   crates:{title:'Supply crates',instruction:'Make three combinations beside a crate to recover its supplies.',artId:'canister'},
   ice:{title:'Thaw the crystals',instruction:'Match beside ice to thaw it. Frozen terrain stays still until it clears.',artId:'crystal'},
-  rovers:{title:'A safe ride home',instruction:'Each move lets the rover carry its crew one step toward a station door.',artId:'rover'},
+  rovers:{title:'A safe ride home',instruction:'Each move lets the rover carry its crew one step toward a station.',artId:'rover'},
   reactors:{title:'Cool the reactor',instruction:'Match beside the reactor to cool it. Its fuse counts moves; an eruption lowers neighboring terrain.',artId:'reactor'},
   comets:{title:'One connected comet',instruction:'Match beside any part to weaken the whole comet. All its cells clear together.',artId:'comet'},
 } as const;
 const foundationCopy=[
   'Welcome, Commander. Your stranded explorer needs a home. Slide the bottom flowering habitat left to join three habitats and build a rescue station.',
-  'Build a way home. Match three biospheres to grow a flowering habitat, then three habitats to make a station.',
-  'Rescue our botanist and the drifter. Raise terrain beneath crew or make a pod. Your first greenhouse is almost earned.',
+  'Match the blue platforms beneath the astronaut to grow green ground and rescue them.',
+  'Rescue our botanist and the drifter. Match their tiles to land each on green ground or flowers. Your first greenhouse is almost earned.',
 ];
 export const authoredLessonLevels=authoredLessonSeeds;
 const stageCopy={

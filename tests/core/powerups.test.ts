@@ -31,18 +31,15 @@ test('demo charge destroys the target tile and the board refills', () => {
       expect(res.state.grid[r]![c]).not.toBeNull();
 });
 
-test('tractor beam pulls an adjacent drifter onto land and grounds them', () => {
+test('tractor beam pulls an adjacent drifter onto land and rescues them in place', () => {
   const s = make(['123', '341', '312'], { survivors: [{ r: 0, c: 1 }] }); // swimmer on tier 2
   s.points = 500;
   const res = usePowerUp(s, 'tractor', { r: 1, c: 1 }); // tier-4 land target below them
   expect(res.legal).toBe(true);
   const sv = res.state.survivors[0]!;
-  // pulled onto solid land (tier 4) -> safe on land (grounded), needs a station
-  const shuffle=res.events.find(e=>e.type==='shuffle');
-  const destination=shuffle?.moves.find(m=>m.from.r===1&&m.from.c===1)?.to??{r:1,c:1};
-  expect({r:sv.r,c:sv.c}).toEqual(destination);
-  expect(res.state.grid[sv.r]![sv.c]).toEqual({kind:'tile',tier:4});
-  expect(sv.state).toBe('grounded');
+  // pulled onto solid land (tier 4) -> rescued here
+  expect({r:sv.r,c:sv.c}).toEqual({r:1,c:1});
+  expect(sv.state).toBe('housed');
   expect(res.events.some((e) => e.type === 'survivorPulled')).toBe(true);
 });
 

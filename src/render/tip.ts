@@ -8,11 +8,11 @@ type Tip = { key: string; emoji: string; title: string; text: string };
 /** One short coaching card per mechanic, shown the first time it appears. */
 const TIPS: Tip[] = [
   { key: 'boxes', emoji: '📦', title: 'Wear down the boxes!', text: 'Supply boxes take a few hits — match tiles right beside a box to crack it, then smash it open. Clear them all to win.' },
-  { key: 'door', emoji: '🚪', title: 'Station doors', text: 'A station only lets crew in through its glowing door. Slide an astronaut onto the doorway to bring them home.' },
+  { key: 'door', emoji: '✨', title: 'Rescue crew', text: 'A station picks up nearby crew on all four sides.' },
   { key: 'crystal', emoji: '❄️', title: 'Frozen tiles', text: 'Icy tiles are stuck fast. Make a match right beside one to melt it away.' },
   { key: 'reactor', emoji: '🌋', title: 'Reactor core', text: 'It overloads every few moves and damages nearby tiles. Match beside it to cool it before it blows!' },
   { key: 'comet', emoji: '☄️', title: 'Frozen comet', text: 'A big comet blocks the board. Keep matching next to it to shatter it free.' },
-  { key: 'rover', emoji: '🚙', title: 'Rescue rover', text: 'This buggy carries a crew member — clear a path so it can reach a station door.' },
+  { key: 'rover', emoji: '🚙', title: 'Rescue rover', text: 'This buggy carries a crew member — clear a path so it can reach a station.' },
   { key: 'vip', emoji: '⭐', title: 'A VIP!', text: 'Special crew! Rescue them to add them to your growing space station.' },
   { key: 'newstation', emoji: '🛰️', title: 'A brand-new station!', text: 'You filled your last station — now start a fresh one. Rescue its new crew to build it out.' },
 ];
@@ -46,7 +46,7 @@ export function showMechanicTip(app: Application, layers: Layers, state: BoardSt
 
 /**
  * Show a specific one-time tip by key (for mechanics that appear mid-play rather
- * than at level load, e.g. the first station's door, or starting a new station).
+ * than at level load, e.g. the first rescue, or starting a new station).
  */
 export function showTipByKey(app: Application, layers: Layers, key: string): Promise<void> {
   const tip = TIPS.find((t) => t.key === key);

@@ -31,9 +31,9 @@ export function resolveMatchesOnce(
       events.push({ type: 'merge', cells: live, anchor: j.pivot, newTier: MAX_TIER });
       events.push({ type: 'domeCreated', at: j.pivot });
     } else {
-      result = { kind: 'pod' };
-      events.push({ type: 'merge', cells: live, anchor: j.pivot, newTier: (j.tier + 1) as Tier });
-      events.push({ type: 'podCreated', at: j.pivot });
+      const newTier = (j.tier + 2) as Tier;
+      result = { kind: 'tile', tier: newTier };
+      events.push({ type: 'merge', cells: live, anchor: j.pivot, newTier });
     }
     for (const p of live) state.grid[p.r]![p.c] = null;
     state.grid[j.pivot.r]![j.pivot.c] = result;
@@ -64,10 +64,9 @@ export function resolveMatchesOnce(
       events.push({ type: 'merge', cells: live, anchor, newTier: MAX_TIER });
       events.push({ type: 'domeCreated', at: anchor });
     } else {
-      const newTier = (m.tier + 1) as Tier;
-      result = live.length >= 4 ? { kind: 'pod' } : { kind: 'tile', tier: newTier };
+      const newTier = (m.tier + (live.length >= 4 ? 2 : 1)) as Tier;
+      result = { kind: 'tile', tier: newTier };
       events.push({ type: 'merge', cells: live, anchor, newTier });
-      if (result.kind === 'pod') events.push({ type: 'podCreated', at: anchor });
     }
     for (const p of live) state.grid[p.r]![p.c] = null;
     state.grid[anchor.r]![anchor.c] = result;

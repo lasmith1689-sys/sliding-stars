@@ -54,17 +54,17 @@ it('crew beside an empty shuttle do not authorize a nonmatching pickup',()=>{
  }
 });
 
-it('the newly loaded shuttle can fly to a fixed station entrance and rescue its exact guest',()=>{
+it('the newly loaded shuttle rescues its guest from above a station without circling around',()=>{
  const level=baseLevel([[1,1,'P',1],[2,3,2,3],[3,2,3,2],[1,3,2,'S']]);
  level.crew[0]!.at={r:0,c:3};let state=baseState(level);
  const station=structuredClone(state.pieces.find(p=>p.kind==='station'));
- const route=[[[0,2],[0,3]],[[0,3],[1,3]],[[1,3],[2,3]],[[2,3],[2,2]],[[2,2],[3,2]]] as const;
+ const route=[[[0,2],[0,3]],[[0,3],[1,3]],[[1,3],[2,3]]] as const;
  for(const [[r,c],[toR,toC]] of route){
   const result=transition(state,{type:'swap',from:{r,c},to:{r:toR,c:toC}});
   expect(result.accepted).toBe(true);state=result.state;
   expect(state.pieces.find(p=>p.kind==='station'&&p.id===station!.id)).toEqual(station);
  }
- expect(state.status).toBe('won');expect(state.turn).toBe(5);
+ expect(state.status).toBe('won');expect(state.turn).toBe(3);expect(state.crew[0]!.at).toEqual({r:2,c:3});
  expect(state.crew[0]).toMatchObject({status:'housed',carrierId:null});
 });
 

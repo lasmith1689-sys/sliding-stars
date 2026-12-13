@@ -1,6 +1,6 @@
 import type {Pos} from '../core/types';
 import type {CampaignAction,CampaignState} from '../campaign/types';
-import {legalActions} from '../campaign/engine/actions';
+import {isLegalSwap,isLegalTranslation} from '../campaign/engine/actions';
 import {transition} from '../campaign/engine/turn';
 import {actorFootprint} from '../campaign/engine/occupancy';
 const same=(a:Pos,b:Pos)=>a.r===b.r&&a.c===b.c;
@@ -11,13 +11,14 @@ export function directionHint(action:CampaignAction):{word:string;arrow:string} 
 export function actionBetween(state:CampaignState,from:Pos,to:Pos):CampaignAction|null {
  const actor=state.actors.find(a=>a.kind==='tether'&&!a.released&&actorFootprint(a).some(p=>same(p,from)));
  const candidate:CampaignAction=actor?{type:'translate',actorId:actor.id,dr:to.r-from.r,dc:to.c-from.c}:{type:'swap',from,to};
- const legal=legalActions(state).some(a=>a.type==='swap'&&candidate.type==='swap'&&same(a.from,from)&&same(a.to,to)||a.type==='translate'&&candidate.type==='translate'&&a.actorId===candidate.actorId&&a.dr===candidate.dr&&a.dc===candidate.dc);
+ const legal=candidate.type==='swap'?isLegalSwap(state,from,to):isLegalTranslation(state,candidate.actorId,candidate.dr,candidate.dc);
  return legal?candidate:null;
 }
 /** One gesture owns one release; interruption invalidates it before any resize/recovery. */
 export class CampaignInput {
  private from:Pos|null=null;private selected:Pos|null=null;
  constructor(private state:()=>CampaignState|undefined,private locked:()=>boolean,private dispatch:(action:CampaignAction)=>void){}
+ get selection(){return this.selected;}
  start(at:Pos):void {if(!this.locked()&&this.state()?.status==='playing')this.from={...at};}
  cancel():void {this.from=null;this.selected=null;}
  preview(to:Pos):{action:CampaignAction;message:string;departureExitIds:string[]}|null {
@@ -38,7 +39,10 @@ export class CampaignInput {
  end(to:Pos|null):void {
   const from=this.from;this.from=null;if(!from||!to||this.locked())return;
   const state=this.state();if(!state)return;
-  if(same(from,to)){if(this.selected&&!same(this.selected,to)){const action=actionBetween(state,this.selected,to);this.selected=null;if(action)this.dispatch(action);}else this.selected={...to};return;}
+  if(same(from,to)){if(this.selected){
+    const action=actionBetween(state,this.selected,to);
+    this.selected=action||same(this.selected,to)?null:{...to};if(action)this.dispatch(action);
+   }else this.selected={...to};return;}
   this.selected=null;const action=actionBetween(state,from,to);if(action)this.dispatch(action);
  }
 }

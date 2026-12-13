@@ -1,7 +1,8 @@
-import { Application, Container, FillGradient, Graphics, Sprite, Text } from 'pixi.js';
+import {residents as animateResidents} from './residents';
+import { Application, Container, FillGradient, Graphics, Sprite, Text, type Texture } from 'pixi.js';
 import type { Layers } from './app';
 import type { TextureSet } from './textures';
-import { stationDef } from '../meta/roster';
+import { stationDef, moduleById, STATIONS } from '../meta/roster';
 import { buildableModules, buildCost, canExpand, residentsOf, type StationState } from '../meta/station';
 import { outBack, outQuad, tween } from './tween';
 
@@ -13,7 +14,7 @@ import { outBack, outQuad, tween } from './tween';
  */
 export function showStation(
   app: Application, layers: Layers, textures: TextureSet, station: StationState,
-  opts: { expansion?: boolean; intro?: boolean; reducedMotion?: boolean } = {},
+  opts: { expansion?: boolean; intro?: boolean; reducedMotion?: boolean; sky?:Texture; justBuilt?:string;ledger?:string[] } = {},
 ): Promise<string | null> {
   const W = app.screen.width, H = app.screen.height;
   const animate:typeof tween = (target,to,ms,ease) => opts.reducedMotion ? (Object.assign(target,to),Promise.resolve()) : tween(target,to,ms,ease);
@@ -34,61 +35,77 @@ export function showStation(
   }));
   backdrop.eventMode = 'static';
   root.addChild(backdrop);
-  if (textures.stationInterior) {
+  if(opts.sky){
+    const sky=new Sprite(opts.sky);sky.width=W;sky.height=H;root.addChild(sky);
+  }
+  if (textures.stationInterior && !opts.sky) {
     const bg = new Sprite(textures.stationInterior);
     bg.anchor.set(0.5, 1); bg.width = W; bg.height = W * (textures.stationInterior.height / textures.stationInterior.width);
-    bg.x = W / 2; bg.y = H; bg.alpha = 0.9; root.addChild(bg);
+    bg.x = W / 2; bg.y = H; bg.alpha = .9; root.addChild(bg);
   }
 
   // header: station name + lifetime score + fleet size
   const title = new Text({
-    text: opts.expansion ? 'Your station grew!' : def.name,
-    style: { fill: 0xffe066, fontSize: W * 0.065, fontWeight: '900', fontFamily: 'system-ui, sans-serif' },
+    text: opts.expansion ? 'Choose a new room' : opts.justBuilt?`${moduleById(opts.justBuilt)?.name} built!`:def.name,
+    style: { fill: 0xffe066, fontSize: W * 0.065, fontWeight: '600', fontFamily: 'Fredoka' },
   });
   title.anchor.set(0.5); title.x = W / 2; title.y = H * 0.06; root.addChild(title);
   const sub = new Text({
-    text: `★ ${station.totalRescued} crew home  ·  ${station.stationsCompleted} station${station.stationsCompleted === 1 ? '' : 's'} built`,
-    style: { fill: 0xcfc8ff, fontSize: W * 0.036, fontWeight: '600', fontFamily: 'system-ui, sans-serif' },
+    text: `${station.totalRescued} crew home  ·  ${station.builtModules.length} of ${def.modules.length} rooms built`,
+    style: { fill: 0xcfc8ff, fontSize: W * 0.036, fontWeight: '600', fontFamily: 'Fredoka' },
   });
   sub.anchor.set(0.5); sub.x = W / 2; sub.y = H * 0.11; root.addChild(sub);
 
   // In look-around modes the screen says what to do next, so it never feels dead
   if (!opts.expansion) {
     const unbuilt = buildableModules(station);
-    const hintText = canExpand(station)
-      ? 'A new module is ready — let’s build it!'
-      : unbuilt.length > 0
-        ? `Rescue ${Math.max(0,buildCost(station) - station.stationRescued)} more crew to add the next module!`
-        : 'Rescue ⭐ VIP crew to unlock new modules!';
+    const hintText = station.stationsCompleted>=STATIONS.length?'Both stations are complete!'
+      :canExpand(station)?'Visit again to build another room!'
+      :unbuilt.length?`${Math.max(0,buildCost(station)-station.stationRescued)} more rescues until your next room`
+      :'Rescue a VIP to unlock a new room';
     const hint = new Text({
       text: hintText,
-      style: { fill: canExpand(station) ? 0xffe066 : 0x9fdc8a, fontSize: W * 0.036, fontWeight: '700', align: 'center', wordWrap: true, wordWrapWidth: W * 0.86, fontFamily: 'system-ui, sans-serif' },
+      style: { fill: canExpand(station) ? 0xffe066 : 0x9fdc8a, fontSize: W * 0.036, fontWeight: '600', align: 'center', wordWrap: true, wordWrapWidth: W * 0.86, fontFamily: 'Fredoka' },
     });
     hint.anchor.set(0.5, 0); hint.x = W / 2; hint.y = H * 0.145; root.addChild(hint);
   }
 
+  let stopCrew:()=>void=()=>{};
   // In view/intro modes, show the core hub + docked-module ring with resident faces.
   if (!opts.expansion) {
-    if (textures.station.core) {
-      const core = new Sprite(textures.station.core); core.anchor.set(0.5);
-      core.width = core.height = W * 0.26; core.x = W / 2; core.y = H * 0.34; root.addChild(core);
-    }
-    const ring = W * 0.32;
-    station.builtModules.forEach((id, i) => {
-      const tex = textures.station.modules[id]; if (!tex) return;
-      const ang = -Math.PI / 2 + (i / Math.max(1, station.builtModules.length)) * Math.PI * 2;
-      const sp = new Sprite(tex); sp.anchor.set(0.5);
-      sp.width = sp.height = W * 0.16;
-      sp.x = W / 2 + Math.cos(ang) * ring; sp.y = H * 0.34 + Math.sin(ang) * ring * 0.7;
-      root.addChild(sp);
-      residentsOf(station, id).slice(0, 4).forEach((vid, j) => {
-        const vt = textures.station.vips[vid]; if (!vt) return;
-        const face = new Sprite(vt); face.anchor.set(0.5);
-        face.width = face.height = W * 0.055;
-        face.x = sp.x + (j - 1.5) * W * 0.05; face.y = sp.y + W * 0.1;
-        root.addChild(face);
+    const cx=W/2,cy=H*.45,rx=Math.min(W*.34,H*.21),ry=rx*.94;
+    const rooms:{x:number;y:number;id:string}[]=[];
+    const orbit=new Graphics().ellipse(cx,cy,rx,ry).stroke({color:0xd5ebff,width:2,alpha:.48});
+    root.addChild(orbit);
+    for(const [i,room] of def.modules.entries()){
+      const angle=(i/def.modules.length)*Math.PI*2;
+      const x=cx+rx*Math.cos(angle),y=cy+ry*Math.sin(angle);
+      const built=station.builtModules.includes(room.id),r=rx*.295;
+      if(built)orbit.moveTo(cx,cy).lineTo(x,y).stroke({color:0x282159,width:10})
+        .moveTo(cx,cy).lineTo(x,y).stroke({color:0xacedff,width:4});
+      orbit.circle(x,y,r).fill({color:0x181d53,alpha:.75})
+        .stroke({color:built?0xffeb94:0x828fd5,width:2});
+      if(!built){orbit.star(x,y,4,r*.34,r*.12).fill(0x9497d5);continue;}
+      rooms.push({x,y,id:room.id});
+      const tex=textures.station.modules[room.id];if(!tex)continue;
+      const pod=new Container();pod.position.set(x,y);root.addChild(pod);
+      const sp=new Sprite(tex);sp.anchor.set(.5);sp.width=sp.height=r*1.92;pod.addChild(sp);
+      const residents=residentsOf(station,room.id);
+      residents.forEach((id,index)=>{
+        const portrait=textures.station.vips[id];if(!portrait)return;
+        const face=new Sprite(portrait);face.anchor.set(.5);
+        face.width=face.height=r*.9;face.position.set((index-(residents.length-1)/2)*r*.79,r*.88);
+        pod.addChild(face);
       });
-    });
+      if(room.id===opts.justBuilt){
+        pod.scale.set(.1);void animate(pod.scale,{x:1,y:1},520,outBack);
+      }
+    }
+    if(textures.station.core){
+      const core=new Sprite(textures.station.core);core.anchor.set(.5);
+      core.width=core.height=rx*.82;core.position.set(cx,cy);root.addChild(core);
+    }
+    stopCrew=animateResidents(app,root,textures,station,rooms,cx,cy,rx,opts.ledger??[],!!opts.reducedMotion);
   }
 
   // Commander Zena, always present in the interior
@@ -113,8 +130,8 @@ export function showStation(
     let chosen: string | null = null;
     const finish = () => {
       if (done) return; // idempotent: safe if fired by both a chip and the backdrop
-      done = true;
-      void animate(root, { alpha: 0 }, 220).then(() => { app.renderer.off('resize', fit);root.destroy(); resolve(chosen); });
+      stopCrew();done = true;
+      void animate(root, { alpha: 0 }, 220).then(() => { app.renderer.off('resize', fit);root.destroy({children:true}); resolve(chosen); });
     };
 
     // look-around modes (intro + HUD view): tap ANYWHERE to continue — no tap
@@ -125,14 +142,14 @@ export function showStation(
       // Pepper scampers up beside Zena and asks the question
       if (pepper) void animate(pepper, { x: W * 0.52 }, 520, outQuad);
       const bubble = new Container();
-      const bw = W * 0.56, bh = H * 0.1;
+      const bw = W * 0.56, bh = W * .15;
       bubble.addChild(new Graphics().roundRect(0, 0, bw, bh, 16).fill(0xffffff).stroke({ color: 0xe0568c, width: 2 }));
       const q = new Text({
-        text: 'What should we add next, Commander?',
-        style: { fill: 0x1a1440, fontSize: W * 0.034, fontWeight: '700', wordWrap: true, wordWrapWidth: bw * 0.9, fontFamily: 'system-ui, sans-serif' },
+        text: buildable.length===1?'Give our new crew a place to call home!':'Where should our crew move in?',
+        style: { fill: 0x1a1440, fontSize: W * 0.042, fontWeight: '600', wordWrap: true, wordWrapWidth: bw * 0.9, fontFamily: 'Fredoka' },
       });
       q.x = bw * 0.05; q.y = bh * 0.16; bubble.addChild(q);
-      bubble.x = W * 0.4; bubble.y = H * 0.62; bubble.alpha = 0; root.addChild(bubble);
+      bubble.x = W * 0.4; bubble.y = H * 0.69; bubble.alpha = 0; root.addChild(bubble);
       void animate(bubble, { alpha: 1 }, 320);
 
       // module choices (drawn from the CURRENT station's catalog)
@@ -140,25 +157,45 @@ export function showStation(
       buildable.forEach((id, i) => {
         const mod = def.modules.find((m) => m.id === id)!;
         const chip = new Container();
-        const w = W * 0.5, h = chipH;
+        const w = W * 0.76, h = Math.min(chipH,W*.18);
         const bg = new Graphics().roundRect(-w / 2, -h / 2, w, h, h / 2)
           .fill({ color: 0x2b2856 }).stroke({ color: 0x7dd45f, width: 3 });
         chip.addChild(bg);
         const tex = textures.station.modules[id];
         if (tex) { const ic = new Sprite(tex); ic.anchor.set(0.5); ic.width = ic.height = h * 0.8; ic.x = -w / 2 + h * 0.6; chip.addChild(ic); }
-        const label = new Text({ text: mod.name, style: { fill: 0xffffff, fontSize: h * 0.34, fontWeight: '800', fontFamily: 'system-ui, sans-serif' } });
+        const label = new Text({ text: mod.name, style: { fill: 0xffffff, fontSize: Math.min(h * 0.34,W*.053), fontWeight: '600', fontFamily: 'Fredoka' } });
         label.anchor.set(0, 0.5); label.x = -w / 2 + h; chip.addChild(label);
-        chip.x = W / 2; chip.y = H * 0.2 + i * h * 1.3;
+        chip.x = W / 2; chip.y = H * 0.2 + i * h * 1.08;
         chip.eventMode = 'static'; chip.cursor = 'pointer';
         chip.on('pointertap', () => { chosen = id; finish(); });
         root.addChild(chip);
       });
+      // Give the first room a visible resident before the player commits.
+      if(buildable.length===1){
+        const id=buildable[0]!,guests=residentsOf(station,id);
+        const area=new Container();area.position.set(W/2,H*.46);root.addChild(area);
+        const radius=Math.min(W*.24,H*.14);
+        area.addChild(new Graphics().circle(0,0,radius).fill({color:0x221759,alpha:.43})
+          .stroke({color:0xa9edff,alpha:.5,width:2}));
+        const tex=textures.station.modules[id];
+        if(tex){
+          const pod=new Sprite(tex);pod.anchor.set(.5);pod.width=pod.height=radius*1.6;area.addChild(pod);
+        }
+        guests.forEach((guest,i)=>{
+          const portrait=textures.station.vips[guest];if(!portrait)return;
+          const face=new Sprite(portrait);face.anchor.set(.5);face.width=face.height=radius*.84;
+          face.position.set(radius*(.58-i*1.16),radius*.59);area.addChild(face);
+        });
+        const names=guests.map(id=>def.vips.find(v=>v.id===id)?.name).join(' & ');
+        const line=new Text({text:names,style:{fill:0xffefb5,fontFamily:'Fredoka',fontSize:W*.043,fontWeight:'600'}});
+        line.anchor.set(.5);line.y=radius+W*.06;area.addChild(line);
+      }
       // escape hatch: she can think it over — the prompt returns after the next win
       const later = new Container();
       const lw = W * 0.3, lh = H * 0.06;
       later.addChild(new Graphics().roundRect(-lw / 2, -lh / 2, lw, lh, lh / 2)
         .fill({ color: 0x2b2856 }).stroke({ color: 0x8a7ae0, width: 2 }));
-      const lt = new Text({ text: 'Later', style: { fill: 0xcfc8ff, fontSize: lh * 0.42, fontWeight: '800', fontFamily: 'system-ui, sans-serif' } });
+      const lt = new Text({ text: 'Later', style: { fill: 0xcfc8ff, fontSize: lh * 0.42, fontWeight: '600', fontFamily: 'Fredoka' } });
       lt.anchor.set(0.5); later.addChild(lt);
       later.x = W * 0.8; later.y = H * 0.9;
       later.eventMode = 'static'; later.cursor = 'pointer';
@@ -166,15 +203,15 @@ export function showStation(
       root.addChild(later);
     } else {
       const btn = new Container();
-      const w = W * 0.4, h = H * 0.08;
+      const w = W * 0.34, h = Math.min(H * 0.075,W*.15);
       const bg = new Graphics().roundRect(-w / 2, -h / 2, w, h, h / 2)
         .fill(new FillGradient({
           type: 'linear', start: { x: 0, y: 0 }, end: { x: 0, y: 1 },
           colorStops: [{ offset: 0, color: 0x6fe06a }, { offset: 1, color: 0x3f9e3a }], textureSpace: 'local',
         }));
-      const label = new Text({ text: opts.intro ? 'Continue' : 'Close', style: { fill: 0xffffff, fontSize: h * 0.42, fontWeight: '900', fontFamily: 'system-ui, sans-serif' } });
+      const label = new Text({ text: opts.intro ? 'Continue' : 'Play', style: { fill: 0xffffff, fontSize: h * 0.42, fontWeight: '600', fontFamily: 'Fredoka' } });
       label.anchor.set(0.5); btn.addChild(bg, label);
-      btn.x = W * 0.72; btn.y = H * 0.9; btn.eventMode = 'static'; btn.cursor = 'pointer';
+      btn.x = W * 0.79; btn.y = H * 0.9; btn.eventMode = 'static'; btn.cursor = 'pointer';
       btn.on('pointertap', finish); root.addChild(btn);
     }
 

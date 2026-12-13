@@ -2,7 +2,7 @@ import type { Pos } from '../../core/types';
 import type { CampaignEvent,CampaignFixture,TurnContext } from '../types';
 import { emit } from '../engine/context';
 
-export function touches(cells:readonly Pos[],event:Extract<CampaignEvent,{type:'merge'}>):boolean {
+export function touches(cells:readonly Pos[],event:Pick<Extract<CampaignEvent,{type:'merge'}>,'cells'>):boolean {
   return cells.some(at=>event.cells.some(cell=>Math.abs(at.r-cell.r)+Math.abs(at.c-cell.c)<=1));
 }
 /** Kernel dispatches each real merge once; a multi-cell fixture still takes one hit. */

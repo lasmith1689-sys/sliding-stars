@@ -34,7 +34,7 @@ import {shelterVisualState} from '../../../src/render/campaign/mechanics';
 import {makeScene,applySceneEvents} from '../../../src/render/campaign/snapshot';
 it.each([471,472,473,474,475])('lesson %s activates every labeled request and clears it through a genuine searched booster-free win',id=>{
  const l=getAuthoredLessonLevel(id)!,def=l.mechanics.find(m=>m.id==='shelter')!;let s=loadCampaignLevel(l);
- const started=new Set(s.crew.filter(c=>c.shelterStarted).map(c=>c.id));let running=false;
+ const started=new Set(s.crew.filter(c=>c.shelterStarted).map(c=>c.id));let running=s.crew.some(c=>c.status==='active'&&c.shelterMoves!==null);
  for(const action of lessonTeachingActions[id]!){const saved=parseCampaignState(JSON.parse(JSON.stringify(s))),r=transition(s,action);expect(r.accepted).toBe(true);expect(transition(saved,action)).toEqual(r);expect(parseCampaignEvents(r.events)).toEqual(r.events);for(const c of r.state.crew)if(c.shelterStarted)started.add(c.id);if(r.state.crew.some(c=>c.status==='active'&&c.shelterMoves!==null))running=true;s=r.state;}
  expect(started.size).toBe(def.crewIds.length);expect(running).toBe(true);expect(s.status).toBe('won');expect(s.crew.every(c=>c.status==='housed'&&c.shelterMoves===null&&c.rescueMoves===null)).toBe(true);expect(parseCampaignState(JSON.parse(JSON.stringify(s)))).toEqual(s);
 });

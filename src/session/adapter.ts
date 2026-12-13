@@ -68,9 +68,12 @@ export async function migrateRetiredBetaMission(save:SaveV2,storage:SaveStorage)
  const checked=parseSaveV2(save);
  if(checked.active.kind!=='campaign')return save;
  const current=checked.active.state;
- if(current.turn===0&&current.status==='playing'&&current.levelId<=3){
+ // Update an untouched opening only. A booster can change a board at turn zero.
+ const revisedLayout='constellation-layout-v1';
+ if(current.turn===0&&current.status==='playing'&&!checked.activeAssisted&&
+    (current.levelId<=3||current.level.lessonId===null&&!current.level.metadata.purposeTags.includes(revisedLayout))){
   const revised=await getCampaignLevel(current.levelId);
-  if(JSON.stringify(current.level.crew)!==JSON.stringify(revised.crew))return startCampaignLevel(save,checked,storage,current.levelId,async()=>revised,false);
+  if(revised.metadata.purposeTags.includes(revisedLayout)||current.levelId<=3&&JSON.stringify(current.level.crew)!==JSON.stringify(revised.crew))return startCampaignLevel(save,checked,storage,current.levelId,async()=>revised,false);
  }
  if(!RETIRED_BETA_CAMPAIGN_IDS.includes(current.levelId)||!current.level.mechanics.some(mechanic=>mechanic.id==='portals'))return save;
  const retiredId=checked.active.state.levelId;

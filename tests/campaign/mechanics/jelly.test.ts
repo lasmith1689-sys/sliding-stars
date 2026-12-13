@@ -57,7 +57,7 @@ it('clears an adjacent coating when spreading is due, cancels that spread, and c
    expect(result.state.fixtures.find(f=>f.kind==='jelly')!.coatedCells).toHaveLength(0);
    expect(canSlide(result.state,{r:4,c:2})).toBe(true);
    expect(result.state.mechanics.find(m=>m.id==='jelly')).toMatchObject({turnsUntilSpread:3,cancelledThisTurn:true});
-   expect(result.state.status).toBe('playing');cancelled=true;
+   expect(result.state.status).toBe('won');cancelled=true;
   }
   state=result.state;expect(state.pieces.find(p=>p.id===station.id)).toEqual(station);
  }
@@ -89,7 +89,11 @@ it('suppresses a due third-turn coating when that turn clears a neighboring cell
 });
 
 it('resets a prior clear only at the next accepted ordinary-turn boundary',()=>{
- let state=loadCampaignLevel(getAuthoredLessonLevel(714)!);
+ const level=getAuthoredLessonLevel(714)!;
+ // Keep another guest in play after the first landing so the clock can tick.
+ level.crew.push({...level.crew[0]!,id:'waiting-rider',at:{r:2,c:0}});
+ level.goals[0]!.eligible={type:'ids',ids:level.crew.map(c=>c.id)};
+ let state=loadCampaignLevel(level);
  // This legal terrain prefix deliberately keeps the coating until its due turn.
  for(const action of [swap([2,3],[3,3]),swap([1,1],[2,1]),swap([1,1],[2,1])]){
   const result=transition(state,action);expect(result.accepted).toBe(true);state=result.state;
@@ -127,10 +131,10 @@ it('makes the introductory spread a playable obstruction before the next clear a
  expect(spread.events.some(e=>e.type==='jelly'&&e.phase==='coated'&&e.at?.r===forecast?.r&&e.at?.c===forecast?.c)).toBe(true);
  expect(canSlide(spread.state,forecast!)).toBe(false);
  const clear=transition(spread.state,lessonTeachingActions[711]![3]!);
- expect(clear.state.status).toBe('playing');
+ expect(clear.state.status).toBe('won');
  expect(clear.events.some(e=>e.type==='jelly'&&e.phase==='cleared'&&e.at?.r===forecast?.r&&e.at?.c===forecast?.c)).toBe(true);
  expect(canSlide(clear.state,forecast!)).toBe(true);
- expect(transition(clear.state,lessonTeachingActions[711]![4]!).state.status).toBe('won');
+ expect(clear.state.crew[0]?.status).toBe('housed');
 });
 
 it('requires clearing the guided coating before using its tile, then spreads before rescue',()=>{
@@ -264,7 +268,7 @@ it('repairs a saved practice route hidden behind legal two-cell shuffling',()=>{
  ]){const move=transition(recovered,action);expect(move.accepted).toBe(true);recovered=parseCampaignState(JSON.parse(JSON.stringify(move.state)));}
  expect(recovered.status).toBe('won');
  expect(recovered.crew[0]?.status).toBe('housed');
- expect(hashState(recovered)).toBe('dbca8a712b48a21e');
+ expect(hashState(recovered)).toBe('8351ae438b265a39');
 });
 
 it('repairs the exact historical forty-one-turn saved practice state beyond ordinary action recovery',()=>{
@@ -282,16 +286,16 @@ it('repairs the exact historical forty-one-turn saved practice state beyond ordi
  expect(legalActions(repaired.active.state).length).toBeGreaterThan(0);
  const next=transition(repaired.active.state,legalActions(repaired.active.state)[0]!);
  expect(next.accepted).toBe(true);
- expect(next.events.filter(e=>e.type==='jelly'&&e.phase==='practice-assisted').length).toBeGreaterThan(3);
- expect(next.events.some((event,index)=>event.type==='merge'&&next.events.slice(0,index).some(prior=>prior.type==='jelly'&&prior.phase==='practice-assisted'))).toBe(true);
- let recovered=parseCampaignState(JSON.parse(JSON.stringify(next.state)));
- expect(practiceRouteDisconnected(recovered)).toBe(false);
- for(const action of [
-  swap([2,0],[2,1]),swap([2,1],[3,1]),swap([1,0],[2,0]),swap([4,0],[4,1]),
- ]){const move=transition(recovered,action);expect(move.accepted).toBe(true);recovered=parseCampaignState(JSON.parse(JSON.stringify(move.state)));expect(recovered.pieces.find(p=>p.id===station.id)).toEqual(station);}
- expect(recovered.status).toBe('won');
- expect(recovered.crew[0]?.status).toBe('housed');
- expect(hashState(recovered)).toBe('9a335819ce2408fa');
+ expect(next.state.status).toBe('playing');
+ expect(next.state.crew[0]?.status).toBe('active');
+ let restored=parseCampaignState(JSON.parse(JSON.stringify(next.state)));
+ expect(hashState(restored)).toBe(hashState(next.state));
+ for(const action of [swap([2,0],[2,1]),swap([3,1],[2,1])]){
+  const result=transition(restored,action);expect(result.accepted).toBe(true);restored=result.state;
+ }
+ expect(restored.status).toBe('won');
+ expect(restored.crew[0]?.status).toBe('housed');
+ expect(restored.pieces.find(p=>p.id===station.id)).toEqual(station);
 });
 
 it('settles a line exposed only by practice peeling before saving the next boundary',()=>{
@@ -315,7 +319,7 @@ it('settles a line exposed only by practice peeling before saving the next bound
  expect(parseCampaignState(JSON.parse(JSON.stringify(context.state)))).toEqual(context.state);
 });
 
-it('replays the historical reauthored adverse prefix until prevention changes its next legal move',()=>{
+it('completes the historical adverse route on its first landing, before the old practice stall',()=>{
  const saved=JSON.parse(readFileSync(new URL('../../../validation/campaign/receipts/jelly/fix1-reauthored-711-adverse-state.json',import.meta.url),'utf8'));
  let state=loadCampaignLevel(parseCampaignLevel(saved.level)),accepted=0,waits=0,rejectedAt:null|number=null;
  for(const action of saved.prefixActions){
@@ -325,12 +329,11 @@ it('replays the historical reauthored adverse prefix until prevention changes it
   accepted++;waits+=next.events.filter(e=>e.type==='jelly'&&e.phase==='practice-waited').length;
   state=parseCampaignState(JSON.parse(JSON.stringify(next.state)));
  }
- expect(accepted).toBe(65);
- expect(rejectedAt).toBe(66);
- expect(waits).toBeGreaterThan(0);
- expect(state.status).toBe('playing');
- expect(practiceRouteDisconnected(state)).toBe(false);
- expect(legalActions(state).length).toBeGreaterThan(0);
+ expect(accepted).toBe(5);
+ expect(rejectedAt).toBeNull();
+ expect(waits).toBe(0);
+ expect(state.status).toBe('won');
+ expect(state.crew[0]).toMatchObject({status:'housed',at:{r:3,c:2}});
 });
 
 it('never applies emergency practice peeling to an ordinary jelly puzzle',()=>{

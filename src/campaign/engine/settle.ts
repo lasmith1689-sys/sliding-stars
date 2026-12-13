@@ -8,7 +8,7 @@ import { allocateId,awardPoints,CampaignContentError,emit,stableIds } from './co
 import { activeMask,gravitySegments,sameCell } from './geometry';
 import { blocksMatch,pieceAt,pieceRiders } from './occupancy';
 import { canMovePiece,movePiece } from './transport';
-import { terrainMatches } from './matches';
+import { terrainMatches,mergeResult } from './matches';
 import { resolveCrewSafety } from './needs';
 
 export function resolveTerrainMatches(context:TurnContext,movedCell:Pos|null,modules:readonly MechanicModule[]):boolean {
@@ -25,8 +25,8 @@ export function resolveTerrainMatches(context:TurnContext,movedCell:Pos|null,mod
     if(pieces.length<(junction?5:3))return;
 
     const at=pivot??(movedCell&&pieces.some(p=>sameCell(p.at,movedCell))?movedCell:pieces[Math.floor(pieces.length/2)]!.at);
-    const station=tier===5||(tier>=4&&(junction||pieces.length>=4));
-    const pod=!station&&(junction||pieces.length>=4);
+    const outcome=mergeResult(tier,pieces.length);
+    const station=outcome==='station';
     const id=allocateId(state);
     let piece:CampaignPiece;
     if(station){
@@ -40,9 +40,7 @@ export function resolveTerrainMatches(context:TurnContext,movedCell:Pos|null,mod
       };
       state.rngState=rng.state();
     }else{
-      piece=pod
-        ?{id,at:{...at},kind:'pod',passengerIds:[]}
-        :{id,at:{...at},kind:'tile',tier:(tier+1) as Tier};
+      piece={id,at:{...at},kind:'tile',tier:outcome};
     }
 
     const riders=stableIds(pieces.flatMap(p=>pieceRiders(state,p.id)));
@@ -67,8 +65,8 @@ export function resolveTerrainMatches(context:TurnContext,movedCell:Pos|null,mod
       }
     }
 
-    const resultTier=station?5:(tier+1);
-    awardPoints(context,POINTS.merge*resultTier+(pieces.length>=4?POINTS.bigMerge:0)+(pod?POINTS.pod:station?POINTS.shuttle:0));
+    const resultTier=piece.kind==='tile'?piece.tier:5;
+    awardPoints(context,POINTS.merge*resultTier+(pieces.length>=4?POINTS.bigMerge:0)+(station?POINTS.shuttle:0));
     const event=context.events.find(e=>e.type==='merge'&&e.mergeId===mergeEvent.mergeId)!;
     if(event.type==='merge'&&!context.processedMergeIds.has(event.mergeId)){
       context.processedMergeIds.add(event.mergeId);

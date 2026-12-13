@@ -34,7 +34,10 @@ it('wormhole recovery keeps fixed stations and actors in place and shuffles only
   for(const piece of state.pieces.filter(p=>p.at.c===1))Object.assign(piece,{kind:'station',facing:'left'});
   const fixed=structuredClone(state.pieces.filter(p=>p.kind==='station'));state.actors=[{id:'rover',kind:'rover',at:{r:0,c:3},routeId:null,routeIndex:0,passengerIds:[]}];
   const actors=structuredClone(state.actors),positions=new Map(state.pieces.map(p=>[p.id,p.at]));
-  expect(shuffleTerrain(context(state))).toBe(true);
+  const turn=context(state);
+  expect(shuffleTerrain(turn)).toBe(true);
+  expect(turn.events.filter(e=>e.type==='shuffle')).toHaveLength(1);
+  expect(new Set(turn.events.map(e=>e.timingGroup)).size).toBe(1);
   expect(state.pieces.filter(p=>p.kind==='station')).toEqual(fixed);expect(state.actors).toEqual(actors);
   for(const piece of state.pieces)expect(piece.at.c<1).toBe(positions.get(piece.id)!.c<1);
 });

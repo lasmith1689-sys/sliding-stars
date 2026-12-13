@@ -13,6 +13,12 @@ import {canPullMagnet,magnetTarget} from '../campaign/mechanics/magnets';
 import {repairStep} from '../campaign/mechanics/repair';
 import {pieceAt} from '../campaign/engine/occupancy';
 
+export function shuttleTip(state:CampaignState,occupied:boolean):string {
+ if(state.level.mechanics.some(m=>m.id==='rendezvous'))return 'Slide each ship to its numbered pad. Both ships must be ready together.';
+ if(state.actors.some(a=>a.kind==='dock'))return occupied?'Fly one square at a time to BOARD.':'The little ship blocks the track. Swap it with a tile that completes a match.';
+ if(!occupied&&state.actors.some(a=>a.kind==='moonwhale'))return 'An empty shuttle can catch the whale’s guest on the marked landing. Swap it by making a match.';
+ return occupied?'Guest aboard! Fly one square per move to any side of a station.':'Swap the shuttle with an astronaut’s tile to pick them up. The swap must make a match.';
+}
 export function relayCoachCopy(state:CampaignState):string|null {
  if(!state.level.mechanics.some(m=>m.id==='relays'))return null;
  const next=state.fixtures.filter((f):f is Extract<typeof f,{kind:'relay'}>=>f.kind==='relay'&&!f.active).sort((a,b)=>a.order-b.order)[0];
@@ -23,6 +29,7 @@ export function magnetCoachCopy(state:CampaignState):string|null {
  const definition=state.level.mechanics.find(m=>m.id==='magnets');if(!definition)return null;
  const delivered=state.mechanics.find(m=>m.id==='magnets')?.deliveredIds??[];
  const winch=state.fixtures.find(f=>f.kind==='magnet'&&!delivered.includes(f.cargoId));
+ if(winch?.kind!=='magnet'&&state.fixtures.some(f=>f.kind==='crate'))return 'Parcel delivered! Match beside the remaining crate to open it.';
  if(winch?.kind!=='magnet')return state.status==='won'?'Every marked supply parcel reached its dock.':'Parcels delivered. Finish the remaining mission goal.';
  const next=magnetTarget(state,winch),index=state.geometry.endpoints.filter(e=>e.kind==='supply-dock'&&e.active).findIndex(e=>e.id===winch.dockId)+1;
  if(next&&!canPullMagnet(state,winch))return `BOX ${index} is waiting. Clear row ${next.r+1}, column ${next.c+1}, then match beside its winch again to pull one stop.`;
@@ -53,14 +60,23 @@ export function rendezvousCoachCopy(state:CampaignState):string|null {
 }
 export function basicCoachCopy(state:CampaignState):string|null {
  if(state.status!=='playing')return null;
+ const has=(kind:string)=>state.fixtures.some(f=>f.kind===kind);
+ if(has('crate')&&has('ice'))return 'Match beside the ice to thaw it. A match touching both ice and a crate hits both!';
+ if(has('crate')&&has('reactor'))return 'Open the crate and cool the reactor. A match beside both does both jobs.';
+ if(has('ice')&&has('reactor'))return 'Match beside the reactor before its countdown ends. A match next to ice thaws it too.';
+ if(has('comet')&&has('reactor'))return 'Match beside the reactor to cool it. Touch any part of the comet in the same match to crack it too.';
+ if(has('comet')&&has('ice'))return 'Thaw ice to open a path. Every match beside the comet chips away at its shared hit count.';
+ if(state.fixtures.some(f=>f.kind==='jelly'))return 'Match beside a jelly coating to clear it. The outline shows where it will spread next.';
  const reactor=state.fixtures.find(f=>f.kind==='reactor');
  if(reactor)return `Match beside the reactor to cool it. Its eruption countdown ticks with moves, not seconds.`;
  if(state.fixtures.some(f=>f.kind==='comet'))return 'Match beside any part of the comet. Its shared hit count clears the whole frozen shape.';
  if(state.fixtures.some(f=>f.kind==='ice'))return 'Match beside the ice to thaw it. The number shows hits left; then the tile can slide again.';
- if(state.fixtures.some(f=>f.kind==='crate'))return 'Match beside the supply crate to unpack it. Each match removes one hit from its number.';
- if(state.actors.some(a=>a.kind==='rover'))return 'The rover carries its guests one dotted stop per move. Clear its route and guide it to a station door.';
- if(state.pieces.some(p=>p.kind==='pod'&&p.passengerIds.length))return 'Guest aboard! Fly the rescue shuttle one square at a time to a station\'s glowing entrance. Each flight costs a move.';
- if(state.pieces.some(p=>p.kind==='pod'))return 'Empty rescue shuttles need a match to move. Make a four-tile match with a guest to launch a shuttle carrying them home.';
+ const crate=state.fixtures.find(f=>f.kind==='crate');
+ if(crate)return crate.hp===1?'One hit left! Match three tiles beside the crate to open it.':
+  'Make a match touching the crate to crack it. The number shows hits left.';
+ if(state.actors.some(a=>a.kind==='rover'))return 'The rover carries its guests one dotted stop per move. Clear its route and guide it to a station.';
+ if(state.pieces.some(p=>p.kind==='pod'&&p.passengerIds.length))return 'Guest aboard! Fly the rescue shuttle one square at a time to any side of a station. Each flight costs a move.';
+ if(state.pieces.some(p=>p.kind==='pod'))return 'Swap the shuttle with an astronaut’s tile to pick them up. The swap must make a match.';
  return null;
 }
 export function phaseCoachCopy(state:CampaignState):string|null {
@@ -87,6 +103,7 @@ export function dockCoachCopy(state:CampaignState):string|null {
    ?`The station stays fixed, so the shuttle waits here. Bring each guest onto safe BOARD at row ${dock.entrance.r+1}, column ${dock.entrance.c+1}.`
    :'Shuttle waiting: clear its next marked stop. Guests stay on their own tiles.';
  }
+ if(state.levelId===758&&state.turn===0)return 'Slide the top tile in column 3 down onto the little ship to make a match and clear the track.';
  if(state.levelId===756&&state.turn===0)return 'Slide row 1, column 2 DOWN. Watch the shuttle move while the safe guest waits.';
  return `BOARD is the entrance at row ${dock.entrance.r+1}, column ${dock.entrance.c+1}. The shuttle moves one track stop per move; only a guest on that exact safe cell boards.`;
 }
@@ -96,20 +113,20 @@ export function solarCoachCopy(state:CampaignState):string|null {
  if(entrance.active)return state.status==='won'?'The sunny entrance is open and the guest is home.':'The sunny entrance stays open. Bring each guest to its outlined cell.';
  const needed=collector.quota-collector.charge;
  if(state.levelId===661&&state.turn===0)return 'Slide row 1, column 2 DOWN. A Void (tier 1) combination beside the collector opens its marked entrance.';
- return `Match ${terrainName(collector.tier)} (tier ${collector.tier}) beside the collector ${needed} more time${needed===1?'':'s'}. Each real combination fills one ring segment; the outlined entrance opens at ${collector.quota}/${collector.quota}.`;
+ return `Match ${terrainName(collector.tier)} (tier ${collector.tier}) beside the collector ${needed} more time${needed===1?'':'s'}. The entrance opens at ${collector.quota}/${collector.quota}.`;
 }
 export function gravityCoachCopy(state:CampaignState):string|null {
  const sw=state.fixtures.find(f=>f.kind==='gravity-switch');if(!sw)return null;
  if(state.status==='won')return 'A new direction, a safe arrival! The chamber arrow keeps its final direction.';
  if((state.levelId===611||state.levelId===612)&&state.turn===0)return 'Slide row 2, column 1 RIGHT through the switch. Gravity turns LEFT; the guest rides the gap. Tiles refill from the right.';
- if(state.levelId===612&&state.turn===1)return 'The guest rode left. Guide them onto the fixed station\'s glowing side entrance.';
+ if(state.levelId===612&&state.turn===1)return 'The guest rode left. Guide them to any side of the station.';
  const current=sw.direction.toUpperCase(),next=sw.direction==='down'?'LEFT':'DOWN',edge=sw.direction==='down'?'TOP':'RIGHT';
  return `Gravity NOW: ${current}; refill from ${edge}. Match THROUGH the switch for ${next}. ${state.levelId===615?'Clear OUT so its pod can cross and fall. Busy OUT waits.':'Riders follow pieces; fixtures stay put.'}`;
 }
 export function keyCoachCopy(state:CampaignState):string|null {
  const gates=state.fixtures.filter(f=>f.kind==='gate');if(!gates.length)return null;
  if(state.status==='won')return 'Star route restored! The gate stays open and your guest is home.';
- if(gates.every(g=>g.open))return state.fixtures.some(f=>f.kind==='bridge'&&!f.active)?'The key gate is open. Make two combinations beside the bridge hinge to finish the crew route.':'The star gate stays open. Guide the guest through the new route to the fixed station\'s entrance.';
+ if(gates.every(g=>g.open))return state.fixtures.some(f=>f.kind==='bridge'&&!f.active)?'The key gate is open. Make two combinations beside the bridge hinge to finish the crew route.':'The star gate stays open. Guide the guest through the new route to the station.';
  if(state.levelId===561&&state.turn===0)return 'Slide row 1, column 3 DOWN. The combination clears below the star key so it falls into LOCK 1.';
  return 'Match beneath the star key to lower it into its numbered lock. The matching gate opens permanently. Keys travel with gravity; they cannot slide directly.';
 }
@@ -131,7 +148,7 @@ export function bridgeCoachCopy(state:CampaignState):string|null {
  const bridges=state.fixtures.filter(f=>f.kind==='bridge');if(!bridges.length)return null;
  if(state.status==='won')return 'Bridges unfolded! The new cells are open for good.';
  const folded=bridges.filter(b=>!b.active);
- if(!folded.length)return 'The bridge is open. Make a move to carry the waiting rover across, then bring its guest to the station door.';
+ if(!folded.length)return 'The bridge is open. Make a move to carry the waiting rover across, then bring its guest to the station.';
  if(state.levelId===426&&state.turn===0)return 'Slide row 1, column 2 DOWN. A combination beside the hinge lights its first lamp. Two lights open the marked space.';
  if(state.levelId===426&&folded[0]!.hits===1)return 'One light! Slide row 1, column 1 DOWN to make the second combination and unfold the bridge.';
  if(state.levelId===427&&folded[0]!.hits===1)return 'One more beside the hinge: slide row 2, column 3 RIGHT. Watch both marked panels unfold.';
@@ -166,8 +183,8 @@ export function currentCoachCopy(state:CampaignState):string|null {
  const def=state.level.mechanics.find(m=>m.id==='currents');if(!def)return null;
  if(state.status==='won')return 'Smooth sailing! The current helped everyone home.';
  if(def.routeIds.some(id=>currentMoves(state,state.geometry.routes.find(r=>r.id===id)!)===null))return 'Current waiting: an obstacle or blocked rider pauses its whole loop. Clear movable obstructions to let pieces and riders shift together. Stations stay fixed.';
- if(state.levelId===276&&state.turn===0)return 'Slide row 1, column 2 DOWN. Watch the current carry the guest one arrow to the station door.';
- if(state.levelId===277&&state.turn===0)return 'Match terrain to advance the current. Guide the guest to the fixed station\'s glowing side entrance.';
+ if(state.levelId===276&&state.turn===0)return 'Slide row 1, column 2 DOWN. Watch the current carry the guest one arrow to the station.';
+ if(state.levelId===277&&state.turn===0)return 'Match terrain to advance the current. Guide the guest to any side of the station.';
  if(state.levelId===280)return 'Match beside the whale to queue a hop. The current shifts after the whale. Then bring the guest home.';
  return 'Plan one arrow ahead. After all creatures step, every piece and its riders shift together; the closing arrow returns to the first cell.';
 }
@@ -191,11 +208,11 @@ export function moonwhaleCoachCopy(state:CampaignState):string|null {
 export function waveCoachCopy(state:CampaignState):string|null {
  if(!state.level.mechanics.some(m=>m.id==='waves'))return null;
  if(state.status==='won')return 'A warm welcome! All required travelers are accounted for.';
- if(state.levelId===146)return state.turn===0?'Make a terrain match to welcome the shuttle. Guide the arriving guest to the fixed station\'s entrance.':'Guide the arriving guest onto the fixed station\'s glowing side entrance.';
- if(state.levelId===147)return 'Two guests arrive together. Guide each guest onto a fixed station\'s glowing side entrance.';
- if(state.levelId===149)return 'A busy entry makes the next shuttle wait. Guide the waiting guest to the station entrance to free the entry.';
+ if(state.levelId===146)return state.turn===0?'Make a terrain match to welcome the shuttle. Guide the arriving guest to the station.':'Guide the arriving guest to any side of the station.';
+ if(state.levelId===147)return 'Two guests arrive together. Guide each guest to any side of a station.';
+ if(state.levelId===149)return 'A busy entry makes the next shuttle wait. Guide the waiting guest to the station to free the entry.';
  if(state.levelId===150)return 'Let the capsule depart, then make room for the incoming guest. Both goals matter.';
- return 'Prepare safe terrain before the shuttle arrives, then bring each guest to a station door.';
+ return 'Prepare safe terrain before the shuttle arrives, then bring each guest to a station.';
 }
 export function evacuationCopy(state:CampaignState):string|null {
  if(!state.level.mechanics.some(m=>m.id==='exits'))return null;
@@ -220,9 +237,10 @@ export function shelterCoachCopy(state:CampaignState):string|null {
  if(waiting&&waiting.turn<=state.turn&&waveBlocked(state,waiting))return 'Shuttle waiting: the safe entry is busy. Bring the first guest home to welcome the next request.';
  const guests=state.crew.filter(c=>def.crewIds.includes(c.id)&&c.status==='active'),urgent=guests.some(c=>[c.rescueMoves,c.shelterMoves].some(n=>n!==null&&n<=5));
  if(urgent)return 'A guest needs help soon! The label shows the earlier oxygen or home deadline. Safety clears oxygen; only a station finishes the home request.';
+ if(state.levelId===473&&state.turn===0)return 'Your guest is aboard. Slide the ship one square at a time to any side of the station.';
  if(state.levelId===471&&state.turn===0)return 'Slide row 3, column 1 RIGHT to grow safe ground. Watch the little house request start with twenty moves.';
- if(state.levelId===471&&state.turn===1)return 'Safe ground starts the home request. Guide the guest to the fixed station\'s glowing side entrance. This practice clock pauses.';
+ if(state.levelId===471&&state.turn===1)return 'Safe ground starts the home request. Guide the guest to any side of the station. This practice clock pauses.';
  if(state.levelId===474&&state.turn===0)return 'One guest awaits home; the other needs safe ground first. Slide row 3, column 3 RIGHT to start the second request.';
- if(guests.some(c=>!c.shelterStarted))return 'A little house marks a future request. Reach safe terrain to start its twenty moves once; then find a station door.';
- return 'Safe is the beginning. Guide each little-house guest to a fixed station\'s entrance. Twenty moves are granted once; leaving safety never renews them.';
+ if(guests.some(c=>!c.shelterStarted))return 'A little house marks a future request. Reach safe terrain to start its twenty moves once; then find a station.';
+ return 'Safe is the beginning. Guide each little-house guest to a station. Twenty moves are granted once; leaving safety never renews them.';
 }

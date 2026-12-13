@@ -29,7 +29,7 @@ describe('campaign turn kernel',()=>{
     expect(result.accepted).toBe(true);expect(result.state.turn).toBe(0);expect(result.state.crew[0]!.rescueMoves).toBe(20);
     expect(result.events.some(e=>e.type==='remove'&&e.reason==='booster')).toBe(true);
   });
-  it.each([{tier:1 as Tier,length:3,after:2},{tier:1 as Tier,length:4,after:'pod'},{tier:4 as Tier,length:4,after:'station'},{tier:5 as Tier,length:3,after:'station'}])('matches legacy outcome, facing and scoring for $tier/$length',({tier,length,after})=>{
+  it.each([{tier:1 as Tier,length:3,after:2},{tier:1 as Tier,length:4,after:3},{tier:2 as Tier,length:4,after:4},{tier:3 as Tier,length:4,after:5},{tier:4 as Tier,length:4,after:'station'},{tier:5 as Tier,length:3,after:'station'}])('matches legacy outcome, facing and scoring for $tier/$length',({tier,length,after})=>{
     const level=baseLevel([[1,2,3,2],[2,3,1,2],[3,1,2,3],[1,2,3,'S']]);
     for(let c=0;c<length;c++)level.pieces.find(p=>p.at.r===0&&p.at.c===c)!.kind==='tile'&&Object.assign(level.pieces.find(p=>p.at.r===0&&p.at.c===c)!,{tier});
     const ctx=context(baseState(level));const grid=Array.from({length:4},()=>Array<BoardState['grid'][number][number]>(4).fill(null));
@@ -57,7 +57,7 @@ describe('campaign turn kernel',()=>{
     for(const at of [{r:0,c:0},{r:0,c:1},{r:0,c:2},{r:1,c:0},{r:2,c:0}])Object.assign(level.pieces.find(p=>p.at.r===at.r&&p.at.c===at.c)!,{tier});
     level.crew[0]!.at={r:0,c:1};const ctx=context(baseState(level));resolveTerrainMatches(ctx,null,[]);
     expect(ctx.events.filter(e=>e.type==='merge')).toHaveLength(1);const result=ctx.state.pieces.find(p=>p.id==='entity-1')!;
-    expect(result.kind).toBe(tier===4?'station':'pod');expect(result.at).toEqual({r:0,c:0});
+    expect(result.kind).toBe(tier===4?'station':'tile');expect(result.at).toEqual({r:0,c:0});
     settle(ctx,[]);expect(ctx.state.crew[0]!.status).toBe(tier===4?'housed':'active');
     expect(parseCampaignState(ctx.state)).toEqual(ctx.state);expect(parseCampaignEvents(ctx.events)).toEqual(ctx.events);
   });

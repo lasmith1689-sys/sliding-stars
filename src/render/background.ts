@@ -1,4 +1,5 @@
-import { Application, Container, FillGradient, Graphics } from 'pixi.js';
+import {worldSky} from './worldSky';
+import { Application, Container, FillGradient, Graphics, Sprite, type Texture } from 'pixi.js';
 import type { Layout } from './layout';
 
 /**
@@ -7,9 +8,14 @@ import type { Layout } from './layout';
  * planet, three parallax star layers, drifting sparkle motes, the occasional
  * shooting star — and a vignette that focuses light on the play area.
  */
-export function addBackground(app: Application, layer: Container, reducedMotion:()=>boolean=()=>false): void {
+export function addBackground(app: Application, layer: Container, reducedMotion:()=>boolean=()=>false, backdrop?:Texture) {
   const W = app.screen.width, H = app.screen.height;
 
+  const planet = new Container();
+  if(backdrop){
+    const sky=new Sprite(backdrop);
+    sky.width=W;sky.height=H;layer.addChild(sky);
+  }else{
   // sky: indigo -> deep violet -> teal-glow horizon
   const sky = new Graphics();
   sky.rect(0, 0, W, H).fill(new FillGradient({
@@ -68,7 +74,6 @@ export function addBackground(app: Application, layer: Container, reducedMotion:
   layer.addChild(moon);
 
   // ringed planet, top-right
-  const planet = new Container();
   const pg = new Graphics();
   const pr = W * 0.09;
   pg.circle(0, 0, pr).fill(new FillGradient({
@@ -95,7 +100,9 @@ export function addBackground(app: Application, layer: Container, reducedMotion:
   planet.addChild(pg);
   planet.x = W * 0.84; planet.y = H * 0.115;
   layer.addChild(planet);
+  }
 
+  const changeWorld=worldSky(layer,W,H);
   // three parallax star layers
   type Star = { g: Graphics; base: number; period: number; phase: number; vx: number };
   const stars: Star[] = [];
@@ -134,6 +141,7 @@ export function addBackground(app: Application, layer: Container, reducedMotion:
   }
 
   // ---- foreground colony scene along the bottom (the reference's signature) ----
+  if(!backdrop){
   const scene = new Graphics();
   const groundY = H * 0.955;
   // sunset lake strip + distant hills
@@ -194,6 +202,7 @@ export function addBackground(app: Application, layer: Container, reducedMotion:
   scene.rect(0, groundY, W, H - groundY).fill(0x241a40);
   scene.rect(0, groundY, W, 3).fill({ color: 0x8a7ae0, alpha: 0.25 });
   layer.addChild(scene);
+  }
 
   // shooting star (fires every ~9s)
   const shooter = new Graphics();
@@ -235,6 +244,7 @@ export function addBackground(app: Application, layer: Container, reducedMotion:
       if (shooter.alpha <= 0) { shooter.visible = false; shooter.alpha = 0.9; }
     }
   });
+  return changeWorld;
 }
 
 /** Framed tray behind the board — makes the grid feel designed, not floating. */
@@ -265,7 +275,7 @@ export function addBoardTray(
  * (out-of-mask cells) get no backing, so they read as open space. Redrawn per
  * level because board size varies. `container` is cleared first.
  */
-export function drawBoardFrame(container: Container, mask: boolean[][], layout: Layout): void {
+export function drawBoardFrame(container: Container, mask: boolean[][], layout: Layout, floating=false): void {
   for(const child of container.removeChildren())child.destroy();
   const { tileSize, gap, originX, originY } = layout;
   const rows = mask.length, cols = mask[0]?.length ?? 0;
@@ -273,12 +283,18 @@ export function drawBoardFrame(container: Container, mask: boolean[][], layout: 
   const w = cols * tileSize + (cols - 1) * gap;
   const h = rows * tileSize + (rows - 1) * gap;
   const g = new Graphics();
-  g.roundRect(originX - 10, originY - 10, w + 20, h + 20, radius + 10).fill({ color: 0x191538, alpha: 0.5 });
-  g.roundRect(originX - 10, originY - 10, w + 20, h + 20, radius + 10).stroke({ color: 0x8a7ae0, width: 2, alpha: 0.45 });
+  if(!floating)g.roundRect(originX - 10, originY - 10, w + 20, h + 20, radius + 10).fill({ color: 0x191538, alpha: 0.5 });
+  if(!floating)g.roundRect(originX - 10, originY - 10, w + 20, h + 20, radius + 10).stroke({ color: 0x8a7ae0, width: 2, alpha: 0.45 });
   for (let r = 0; r < rows; r++)
     for (let c = 0; c < cols; c++) {
       if (!mask[r]![c]) continue;
       const x = originX + c * (tileSize + gap), y = originY + r * (tileSize + gap);
+      if(floating){
+        const inset = -gap*.55;
+        g.roundRect(x+inset,y+inset+3,tileSize-2*inset,tileSize-2*inset,radius).fill({color:0x13164c,alpha:.55});
+        g.roundRect(x+inset,y+inset,tileSize-2*inset,tileSize-2*inset,radius).fill(0x242662);
+        continue;
+      }
       g.roundRect(x, y, tileSize, tileSize, radius).fill({ color: 0x05060f, alpha: 0.35 });
       g.roundRect(x + 2, y + 2, tileSize - 4, tileSize - 4, radius * 0.85).stroke({ color: 0x8a7ae0, width: 1, alpha: 0.14 });
     }

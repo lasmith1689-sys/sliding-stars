@@ -1,11 +1,10 @@
-import { doorCell, chooseFacing } from '../../src/core/dome';
+import { stationSides, chooseFacing } from '../../src/core/dome';
 
 const full = (rows: number, cols: number) =>
   Array.from({ length: rows }, () => Array<boolean>(cols).fill(true));
 
-test('doorCell is one column toward the facing', () => {
-  expect(doorCell(2, 3, 'left')).toEqual({ r: 2, c: 2 });
-  expect(doorCell(2, 3, 'right')).toEqual({ r: 2, c: 4 });
+test('all four sides can receive crew', () => {
+  expect(stationSides({r:2,c:3})).toEqual([{r:1,c:3},{r:3,c:3},{r:2,c:2},{r:2,c:4}]);
 });
 
 test('facing points at the only in-board side', () => {

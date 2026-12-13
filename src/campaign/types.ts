@@ -99,6 +99,7 @@ export type CampaignEvent = {sequenceId:number;timingGroup:number} & (
   | {type:'remove';piece:CampaignPiece;reason:'merge'|'departure'|'consumed'|'booster'}
   | {type:'crew';crewId:string;before:CampaignCrew|null;after:CampaignCrew|null}
   | {type:'arrival';arrivalId:string;before:'pending';after:'admitted';crewIds:string[]}
+  | {type:'shuffle'}
   | {type:'move';entityId:string;from:Pos;to:Pos;passengerIds:string[]}
   | {type:'transfer';crewId:string;fromCarrierId:string|null;toCarrierId:string|null;from:Pos;to:Pos}
   | {type:'fixture';fixtureId:string;before:CampaignFixture|null;after:CampaignFixture|null}

@@ -31,7 +31,10 @@ it('keeps shuttle body scale and pivot constant while the rule state selects art
  const layouts=assets.map(asset=>dockSpriteLayout(80,asset));
  expect(layouts.every(layout=>layout.width===layouts[0]!.width&&layout.height===layouts[0]!.height&&layout.pivot.x===layouts[0]!.pivot.x&&layout.pivot.y===layouts[0]!.pivot.y)).toBe(true);
  let state=loadCampaignLevel(getAuthoredLessonLevel(756)!);
+ // The standard guest now boards at stop two. Continue the displaced
+ // guest's route to the last stop with the original third match.
  for(const action of lessonTeachingActions[756]!)state=transition(state,action).state;
+ state=transition(state,{type:'swap',from:{r:0,c:0},to:{r:0,c:1}}).state;
  const scene=makeScene(state),dock=scene.actors.find(a=>a.kind==='dock')!;
  expect(dock.kind).toBe('dock');if(dock.kind!=='dock')return;
  expect(dockVisualState(scene,dock)).toBe('farewell');
@@ -57,7 +60,10 @@ it('guides an active guest to the current entrance after the shuttle parks, not 
  const level=getAuthoredLessonLevel(756)!;
  level.crew[0]!.at={r:2,c:0};
  let state=loadCampaignLevel(level);
+ // The standard guest now boards at stop two. Continue the displaced
+ // guest's route to the last stop with the original third match.
  for(const action of lessonTeachingActions[756]!)state=transition(state,action).state;
+ state=transition(state,{type:'swap',from:{r:0,c:0},to:{r:0,c:1}}).state;
  expect(state.status).toBe('playing');
  expect(state.actors.find(actor=>actor.kind==='dock')).toMatchObject({routeIndex:3,entrance:{r:2,c:3}});
  expect(state.crew[0]).toMatchObject({at:{r:2,c:0},status:'active'});

@@ -11,7 +11,8 @@ concurrency:
 jobs:
   testflight:
     name: iOS archive and TestFlight upload
-    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ship]')
+    # [internal-flight] uploads the binary only, leaving public review and metadata alone.
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ship]') || contains(github.event.head_commit.message, '[internal-flight]')
     runs-on: macos-26
     timeout-minutes: 45
     steps:
@@ -44,6 +45,7 @@ jobs:
   distribution:
     name: Public TestFlight review
     needs: testflight
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ship]')
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:

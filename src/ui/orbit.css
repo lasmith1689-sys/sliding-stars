@@ -1,0 +1,116 @@
+/* The canvas reserves top and bottom bands using computeCampaignLayout. */
+.campaign-ui{--ink:#171645;--cream:#fff7d9;user-select:none;-webkit-user-select:none}
+.campaign-ui .campaign-header{background:none;padding:10px 15px 0;text-shadow:0 2px var(--ink)}
+.campaign-ui .campaign-top{display:grid;grid-template-columns:1fr auto 1fr;gap:5px}
+.campaign-ui #campaign-level{color:#fff;font:600 26px/1.1 Fredoka,sans-serif;letter-spacing:.1px;-webkit-text-stroke:4px var(--ink);paint-order:stroke fill;text-shadow:0 4px var(--ink)}
+.campaign-ui #campaign-home-chip,.campaign-ui #campaign-coins{
+ display:flex;align-items:center;gap:4px;min-height:35px;padding:0 11px;border-radius:22px;
+ font:600 17px/1 Fredoka,sans-serif;background:#161449d9;border:2px solid #635eb3;
+ color:#fff;box-shadow:0 3px #11123b,inset 0 2px 2px #110939;white-space:nowrap
+}
+.campaign-ui #campaign-home-chip{justify-self:start;margin-left:9px}
+.campaign-ui #campaign-home-chip img{width:44px;height:44px;object-fit:contain;margin:-6px 0 -4px -22px;filter:drop-shadow(0 2px 1px #110a47)}
+.campaign-ui #campaign-coins{justify-self:end;font-size:clamp(13px,3.7vw,17px);color:#fff3a9}
+.campaign-ui #campaign-coins:before{content:"✦";color:#fff7b1;font-size:17px;display:grid;place-items:center;width:20px;height:20px;margin-left:-16px;background:linear-gradient(#ffda36,#ff8916);border:2px solid #fff2a2;box-shadow:0 2px #ca5a11;border-radius:100%;text-shadow:0 1px #e88019}
+.campaign-ui .campaign-mission{margin:12px 1px 0;gap:3px}
+.campaign-ui #campaign-goals{font-size:15px;line-height:1.1;align-items:center;margin:0;gap:4px 9px}
+.campaign-ui #campaign-goals b{color:#ffec8c;font:600 20px Fredoka,sans-serif}
+.campaign-ui .goal-crew img{width:30px;height:30px;filter:drop-shadow(0 2px 1px #191342)}
+.campaign-ui .campaign-turns{display:flex;align-items:center;gap:5px}
+.campaign-ui .campaign-turns>b{color:white;font-size:23px}
+.campaign-ui .campaign-turns>span{font:800 10px/1.1 Nunito,sans-serif;max-width:64px}
+.campaign-ui #campaign-waves,.campaign-ui #campaign-status{font-size:12px;color:#d9e9ff;line-height:15px;margin-top:3px}
+.campaign-ui .campaign-watch{width:max-content;left:50%;transform:translate(-50%,-100%);gap:6px;align-items:center;background:#18175185;padding:5px 9px;border-radius:30px}
+.campaign-ui .campaign-watch img{height:var(--watch-size);animation:none}
+.campaign-ui .campaign-watch img:last-child{transform:scale(1.12)}
+.campaign-ui .campaign-footer{background:transparent;gap:10px;padding:0 14px 13px}
+.campaign-ui .coach-row{gap:11px}
+.campaign-ui .coach-pepper{width:48px;height:52px;filter:drop-shadow(0 3px 1px #1a124988)}
+.campaign-ui #campaign-coach{position:relative;color:#26245c;background:#fff9eb;border-radius:18px;padding:7px 12px;font:800 13px/16px Nunito,sans-serif;box-shadow:0 3px #c5bde3,0 5px #23185d;border:2px solid #251c54;max-height:none;overflow:visible;text-wrap:pretty;display:block}
+.campaign-ui #campaign-coach:before{position:absolute;content:"";top:45%;left:-7px;background:#fff9eb;border-left:2px solid #251c54;border-bottom:2px solid #251c54;width:10px;height:10px;transform:rotate(45deg)}
+.campaign-ui .campaign-controls{gap:8px;justify-content:center}
+.campaign-ui .campaign-controls button{
+ --hi:#f9f6ff;--lo:#c2c5ff;--base:#7f75d1;
+ display:grid;justify-items:center;align-content:center;gap:2px;
+ font:600 13px/1 Fredoka,sans-serif;position:relative;min-height:57px;max-width:85px;
+ color:#24214e;padding:2px;box-shadow:inset 0 2px #ffffffaa,0 4px var(--base),0 6px #15103d;
+ border:2px solid #1a174c;border-radius:16px;background:linear-gradient(var(--hi),var(--lo))
+}
+.campaign-ui .campaign-controls button:active:not(:disabled){box-shadow:0 1px #15103d;transform:translateY(4px)}
+.campaign-ui .campaign-controls button:disabled,.campaign-ui #campaign-home-chip:disabled{opacity:.9}
+.campaign-ui .campaign-controls svg{width:27px;height:27px}
+.campaign-ui #campaign-hint{--hi:#fff699;--lo:#ffc63f;--base:#da7425}
+.campaign-ui #campaign-supplies{--hi:#a9ffe7;--lo:#50e4c3;--base:#239588}
+.campaign-ui #campaign-result{--hi:#ffd6d7;--lo:#ff9f9d;--base:#c95378}
+#star-count:not(:empty){position:absolute;top:-9px;right:-4px;font:600 11px/1 Fredoka,sans-serif;background:#292060;border:1.5px solid #fff0a1;color:#ffe777;border-radius:14px;padding:2px 4px}
+#campaign-save:not(:empty){background:#8b2849;position:absolute;top:-22px;left:5%;width:90%;color:white;font-size:12px;line-height:20px}
+#panel .supply-option{display:grid;gap:4px;text-align:left;background:#284271}
+.supply-option b{color:#ffe696}
+.supply-option small{font-size:13px}
+.campaign-ui .mission-complete{background:#1514449c}
+.campaign-ui .mission-complete>div{background:linear-gradient(#5354b6,#292863);border:3px solid #9affee;box-shadow:0 7px #242059,0 12px 38px #191540ba}
+.welcome-crew:empty{display:none}
+.mission-complete .welcome-crew img{width:40px;height:42px;animation:wave-in .4s ease-out backwards}
+@keyframes wave-in{from{opacity:0;transform:translateY(14px) scale(.5)}}
+.campaign-ui.still *{animation:none!important;transition:none!important}
+.campaign-ui.still .mission-complete .paw.earned{opacity:1}
+.campaign-ui.campaign-compact .campaign-header{padding:4px 10px}
+.campaign-compact #campaign-level{font-size:20px}
+.campaign-compact #campaign-home-chip,.campaign-compact #campaign-coins{min-height:26px;font-size:13px}
+.campaign-compact #campaign-home-chip img{width:32px;height:32px}
+.campaign-compact .campaign-mission{margin-top:6px}
+.campaign-compact #campaign-waves,.campaign-compact #campaign-status{font-size:10px;line-height:11px;margin-top:2px}
+.campaign-compact #campaign-goals,.campaign-compact .campaign-turns>span{font-size:10px}
+.campaign-compact #campaign-goals b,.campaign-compact .campaign-turns>b{font-size:15px}
+.campaign-compact .goal-crew img{width:19px;height:19px}
+.campaign-compact .campaign-footer{padding:0 9px 9px;gap:7px}
+.campaign-compact .campaign-controls{gap:5px}
+.campaign-compact .campaign-controls button{min-height:44px;font-size:11px;border-radius:13px}
+.campaign-compact .campaign-controls svg{width:22px;height:22px}
+.campaign-compact .coach-pepper{width:36px;height:38px}
+.campaign-compact #campaign-coach{font-size:11px;line-height:12px;padding:4px 8px;max-height:none;border-radius:12px}
+@media(max-width:360px){
+ .campaign-ui #campaign-goals{font-size:11px}
+ .campaign-ui #campaign-level{font-size:19px}
+ .campaign-ui .campaign-controls button{font-size:11px}
+ .campaign-ui #campaign-coach{font-size:11px;line-height:13px}
+}
+
+.campaign-ui #campaign-home-chip.ready{color:#32225f;background:#ffde78;border-color:#fff4ba;animation:home-pulse 1.8s ease-in-out infinite}
+@keyframes home-pulse{50%{box-shadow:0 0 14px 3px #ffdc7b99}}
+.campaign-ui.still #campaign-home-chip.ready{animation:none}
+.campaign-ui .campaign-turns>span{max-width:none}
+.campaign-ui .campaign-turns>span i{display:block;text-align:left}
+.campaign-ui .campaign-turns>span{font-size:11px;text-align:left}
+.campaign-ui .campaign-controls #campaign-supplies.armed{outline:3px solid #fffba4;transform:translateY(-4px)}
+.campaign-ui .mission-complete .paw.earned{filter:brightness(2) saturate(1.5) drop-shadow(0 2px 0 #190e51)}
+@media(max-height:660px){
+ .campaign-ui .mission-complete>div{padding:9px 10px 14px}
+ .campaign-ui .mission-complete p{font-size:16px;line-height:1.1}
+ .campaign-ui .mission-complete .win-pepper,.campaign-ui .pepper-stage{height:79px}
+ .campaign-ui .mission-complete .welcome-crew img{height:30px}
+}
+
+.campaign-ui .campaign-watch img.growing{transform:translateY(-4px) scale(1.22);filter:drop-shadow(0 0 4px #fff)}
+.campaign-ui #campaign-coach.long{font-size:11.5px;line-height:13px;padding:6px 9px}
+.campaign-compact #campaign-coach.long{font-size:10px;line-height:11px;padding:3px 7px}
+.campaign-compact .coach-row:has(.long) .coach-pepper{display:none}
+.campaign-compact .coach-row:has(.long) #campaign-coach:before{display:none}
+.campaign-compact .campaign-turns>span{font-size:9px}
+.campaign-ui #campaign-goals:has(span:nth-child(2)){font-size:12px}
+@media(max-width:360px){
+ .campaign-ui #campaign-goals:has(span:nth-child(2)){font-size:10px}
+ .campaign-ui #campaign-goals:has(span:nth-child(2)) b{font-size:14px}
+}
+
+.campaign-ui #campaign-coins.large{padding-right:5px;font-size:12px}
+.campaign-ui #campaign-coins.large:before{font-size:12px;width:14px;height:14px}
+.campaign-ui .campaign-top{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}
+.campaign-ui #campaign-level{white-space:nowrap}
+@media(max-width:350px){
+ .campaign-ui .campaign-header{padding-left:10px;padding-right:10px}
+ .campaign-ui #campaign-home-chip{font-size:12px;padding-right:6px}
+ .campaign-ui #campaign-home-chip img{width:33px;height:33px}
+ .campaign-ui #campaign-coins{font-size:12px}
+ .campaign-ui #campaign-level{font-size:18px}
+}

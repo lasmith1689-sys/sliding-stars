@@ -19,7 +19,8 @@ function setup(winning=false){
 const win={type:'swap' as const,from:{r:3,c:1},to:{r:3,c:2}};
 it('commits state, points and presentation before returning; reload never repeats action',()=>{
  const {store,session}=setup();const before=session.save.wallet.coins,result=session.dispatch(mergeSwap)!;expect(result.accepted).toBe(true);expect(session.locked).toBe(true);
- const saved=loadSave(store)!;expect(saved.active).toEqual({kind:'campaign',state:result.state,events:result.events});expect(saved.wallet.coins).toBe(before+result.state.points);
+ const saved=loadSave(store)!;expect(saved.active).toEqual({kind:'campaign',state:result.state,events:result.events});expect(result.events.filter(e=>e.type==='merge')).toHaveLength(2);
+ expect(session.chainBonuses[2]).toBe(20);expect(saved.wallet.coins).toBe(before+result.state.points+20);
  expect(session.dispatch(mergeSwap)).toBeNull();expect(loadSave(store)).toEqual(saved);
  const restored=openExecutor(saved,store);if(restored.kind!=='campaign')throw Error();expect(restored.session.locked).toBe(false);expect(restored.session.save).toEqual(saved);
  restored.session.finishPresentation();expect(restored.session.save.wallet.coins).toBe(saved.wallet.coins);

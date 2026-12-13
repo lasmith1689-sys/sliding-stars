@@ -59,7 +59,7 @@ export async function bootLegacy(game:LegacySession,storage:SaveStorage,provider
   const large=matches.find(special);
   for(const m of matches)for(const cell of m.cells)outline(cell,0xb6fbe0);
   const station=matches.some(m=>m.tier===5||m.tier>=4&&special(m));
-  shell.preview(station?'Station combo · bring crew home':large?'Escape pod combo · a safe place for crew':matches.length?'Merge terrain · crew ride the match':'Free slide · line up the station entrance');
+  shell.preview(station?'Station combo · bring crew home':large?'Double upgrade':matches.length?'Merge terrain · crew ride the match':'Fly to any side of a station');
  };
  const showHint=()=>{
   if(game.mode!=='playing'||game.selected||game.data.board.status!=='playing')return;
@@ -93,8 +93,7 @@ export async function bootLegacy(game:LegacySession,storage:SaveStorage,provider
   const shuffled=result.events.some(e=>e.type==='shuffle');
   if(result.state.status!=='playing')shell.result();
   else if(shuffled)shell.toast('No moves remained. Loose terrain was rearranged; crew stayed aboard.');
-  else if(result.events.some(e=>e.type==='podCreated'))shell.toast('Escape pod ready. Crew aboard are safe; slide them toward a station entrance.');
-  else if(result.events.some(e=>e.type==='domeCreated'))shell.toast('Station ready. The glowing cell beside its door is the boarding entrance.');
+  else if(result.events.some(e=>e.type==='domeCreated'))shell.toast('Station ready. Nearby crew can board on any side.');
  };
  const next=async()=>{
   shell.loading();clearHint();

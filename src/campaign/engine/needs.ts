@@ -1,10 +1,20 @@
-import { doorCell } from '../../core/dome';
 import { POINTS } from '../../core/game';
 import type { CampaignCrew,CampaignState,TurnContext } from '../types';
-import { activeCell,sameCell } from './geometry';
-import { isRendezvousPassenger,isRendezvousPod,pieceAt } from './occupancy';
+import { activeCell,sameCell,withinReach } from './geometry';
+import { blocksTerrain,isRendezvousPassenger,isRendezvousPod,pieceAt } from './occupancy';
 import { awardPoints,emit,stableIds } from './context';
 
+// On rescue boards, solid ground is the destination. Transport and
+// infrastructure puzzles have their own explicitly marked destinations.
+export function landingMission({level}:Pick<CampaignState,'level'>):boolean {
+  return level.goals.some(g=>g.type==='homeCrew')&&level.mechanics.every(m=>
+    ['ice','crates','reactors','comets','jelly'].includes(m.id));
+}
+export function stationTip(state:CampaignState):string {
+  if(!state.crew.length&&!state.arrivals.length)return 'The moon stays put. Match tiles around it.';
+  if(state.actors.some(a=>a.kind==='dock'))return 'Wait for the visiting shuttle on the square marked BOARD.';
+  return landingMission(state)?'Land on green or flowers, or reach any side of the station.':'Bring crew to any side of the station.';
+}
 export function safeTerrain(state:CampaignState,crew:CampaignCrew):boolean {
   if(crew.carrierId!==null)return true;
   const piece=pieceAt(state,crew.at);
@@ -14,11 +24,12 @@ export function setNeed(context:TurnContext,crew:CampaignCrew,need:'rescue'|'she
   const key=need==='rescue'?'rescueMoves':'shelterMoves',before=crew[key];if(before===after)return;
   crew[key]=after;emit(context,{type:'need',crewId:crew.id,need,before,after});
 }
-/** Immediate safety and door rescue; does not advance individual clocks. */
+/** Immediate safety and station pickup; does not advance individual clocks. */
 export function resolveCrewSafety(context:TurnContext):boolean {
   const {state}=context;
   let changed=false;
   const stations=state.pieces.filter(p=>p.kind==='station');
+  const landing=landingMission(state);
   for(const crew of stableIds(state.crew)){
     if(crew.status!=='active')continue;
 
@@ -27,7 +38,12 @@ export function resolveCrewSafety(context:TurnContext):boolean {
     const cargo=state.pieces.find(p=>p.id===crew.carrierId&&p.kind==='cargo');
     const solarHome=state.fixtures.some(f=>f.kind==='solar'&&f.charge===f.quota&&state.geometry.endpoints.some(e=>e.id===f.endpointId&&e.active&&sameCell(e.at,crew.at)));
     const relayHome=state.fixtures.some(f=>f.kind==='relay'&&f.active&&state.geometry.endpoints.some(e=>e.id===f.endpointId&&e.active&&sameCell(e.at,crew.at)));
-    const home=!cargo&&(!actor||actor.kind==='rover')&&(solarHome||relayHome||stations.some(s=>sameCell(s.at,crew.at)||sameCell(doorCell(s.at.r,s.at.c,s.facing),crew.at)));
+    const ground=pieceAt(state,crew.at);
+    const landed=landing&&(state.turn>0||context.events.some(e=>e.type==='move'||e.type==='merge'))&&crew.carrierId===null&&ground?.kind==='tile'&&ground.tier>=4;
+    const waitingForDock=crew.carrierId===null&&state.actors.some(a=>a.kind==='dock');
+    const stationHome=!blocksTerrain(state,crew.at)&&(landed||stations.some(s=>
+      sameCell(s.at,crew.at)||(!waitingForDock&&state.turn>0&&withinReach(s.at,crew.at))));
+    const home=!cargo&&(!actor||actor.kind==='rover')&&(solarHome||relayHome||stationHome);
     if(home&&!isRendezvousPassenger(state,crew.id)&&activeCell(state.geometry,crew.at)){
       const before=structuredClone(crew);
       const carrier=[...state.pieces,...state.actors].find(c=>c.id===crew.carrierId);

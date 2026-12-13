@@ -1,4 +1,7 @@
-import type { CampaignAction,CampaignLevel,CampaignTransition } from '../campaign/types';
+import {creditChain} from '../meta/chain';
+import {award} from '../meta/expeditions';
+import {shootingStar,starClaim,starCount} from '../meta/shootingStars';
+import type { CampaignAction,CampaignLevel,CampaignState,CampaignTransition } from '../campaign/types';
 import { transition } from '../campaign/engine/turn';
 import { loadCampaignLevel } from '../campaign/engine/load';
 import { earn,useCharge,buy,canBuy,emptyWallet } from '../meta/wallet';
@@ -14,7 +17,30 @@ export function createCampaignSave(level:CampaignLevel):SaveV2 {
   attempts:{[String(level.id)]:{started:1,failed:0}},activeAssisted:false,learnedMechanics:[],annexLayouts:[],
   migrationEntitlements:{legacyLevel:null,legacyClaimed:false,unlockedThrough:1,catchUp:false,chapterKitClaims:[]}};
 }
+export function creditCampaignWin(next:SaveV2,state:CampaignState):void {
+ if(state.status!=='won')return;
+ if(!next.completedCampaignIds.includes(state.levelId))next.completedCampaignIds.push(state.levelId);
+ const claim=campaignRewardClaim(state.level),homeClaim=homeRewardClaim(claim);
+ if(!next.rewardLedger.includes(claim))next.rewardLedger.push(claim);
+ if(!next.rewardLedger.includes(homeClaim)){
+  const rescued=rescuedOutcome(state);
+  next.station=recordWin(next.station,rescued.vips,rescued.count);
+  next.rewardLedger.push(homeClaim);
+ }
+ if(next.activeAssisted&&!next.assistedCompletions.includes(state.levelId))next.assistedCompletions.push(state.levelId);
+}
 export class CampaignSession {
+ chainBonuses:number[]=[];
+ claimExpedition(key:string){
+  if(this.locked||this.save.rewardLedger.includes(key))return false;
+  if(key.startsWith('circuit/')){
+   const id=Number(key.slice(8));
+   if(!id||id%10!==0||!this.save.completedCampaignIds.includes(id))return false;
+  }else if(!/^daily\/\d+$/.test(key))return false;
+  const next=structuredClone(this.save);
+  next.wallet=earn(next.wallet,award(next.rewardLedger,key));
+  next.revision++;this.save=next;this.persist();return true;
+ }
  locked=false;saveError:string|null=null;
  save:SaveV2;
  constructor(save:SaveV2,private storage:SaveStorage){
@@ -27,22 +53,18 @@ export class CampaignSession {
   const result=transition(active.state,action);if(!result.accepted)return result;
   this.locked=true;
   const next=structuredClone(this.save),id=String(result.state.levelId);
-  next.wallet=earn(next.wallet,result.state.points-active.state.points);
+  const star=action.type==='swap'?shootingStar(active.state,next.rewardLedger):null;
+  if(star&&result.events.some(e=>e.type==='merge'&&e.pieceIds.includes(star))){
+   next.rewardLedger.push(starClaim(active.state.levelId));
+   if(starCount(next.rewardLedger)%3===0)next.wallet.inventory.tractor++;
+  }
+  this.chainBonuses=creditChain(result.events,next.rewardLedger,active.state.levelId,next.attempts[id]?.started??1);
+  next.wallet=earn(next.wallet,result.state.points-active.state.points+this.chainBonuses.reduce((a,b)=>a+b,0));
   if(action.type==='booster'){next.wallet=useCharge(next.wallet,action.kind);next.activeAssisted=true;}
   next.active={kind:'campaign',state:structuredClone(result.state),events:structuredClone(result.events)};
   const attempts=next.attempts[id]??{started:1,failed:0};next.attempts[id]=attempts;
   if(result.state.status==='lost')attempts.failed++;
-  if(result.state.status==='won'){
-   if(!next.completedCampaignIds.includes(result.state.levelId))next.completedCampaignIds.push(result.state.levelId);
-   const claim=campaignRewardClaim(result.state.level),homeClaim=homeRewardClaim(claim);
-   if(!next.rewardLedger.includes(claim))next.rewardLedger.push(claim);
-   if(!next.rewardLedger.includes(homeClaim)){
-    const rescued=rescuedOutcome(result.state);
-    next.station=recordWin(next.station,rescued.vips,rescued.count);
-    next.rewardLedger.push(homeClaim);
-   }
-   if(next.activeAssisted&&!next.assistedCompletions.includes(result.state.levelId))next.assistedCompletions.push(result.state.levelId);
-  }
+  creditCampaignWin(next,result.state);
   next.revision++;this.save=next;this.persist();return result;
  }
  finishPresentation():void {this.locked=false;}

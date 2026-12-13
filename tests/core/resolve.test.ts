@@ -26,12 +26,12 @@ test('anchor falls back to middle cell when moved cell not in match', () => {
   expect(s.grid[0]![1]).toEqual({ kind: 'tile', tier: 4 });
 });
 
-test('a 4-match of danger terrain creates a safe pod', () => {
+test('a 4-match of danger terrain upgrades twice', () => {
   const s = level(['2222', '1345']);
   const ev: GameEvent[] = [];
   resolveMatchesOnce(s, { r: 0, c: 0 }, ev);
-  expect(s.grid[0]![0]).toEqual({ kind: 'pod' });
-  expect(ev.some((e) => e.type === 'podCreated')).toBe(true);
+  expect(s.grid[0]![0]).toEqual({ kind: 'tile', tier: 4 });
+  expect(ev.some((e) => e.type === 'podCreated')).toBe(false);
 });
 
 test('matching living land (tier 5) builds a space station', () => {
@@ -42,12 +42,12 @@ test('matching living land (tier 5) builds a space station', () => {
   expect(ev.some((e) => e.type === 'domeCreated')).toBe(true);
 });
 
-test('cascade 4-match also creates a pod at its middle anchor', () => {
+test('cascade 4-match also upgrades twice at its middle anchor', () => {
   const s = level(['2222', '1345']);
   const ev: GameEvent[] = [];
   resolveMatchesOnce(s, null, ev);
-  expect(ev.some((e) => e.type === 'podCreated')).toBe(true);
-  expect(s.grid[0]![2]).toEqual({ kind: 'pod' });
+  expect(ev.some((e) => e.type === 'podCreated')).toBe(false);
+  expect(s.grid[0]![2]).toEqual({ kind: 'tile', tier: 4 });
 });
 
 test('survivor standing on a matched cell is swept to the anchor', () => {
@@ -69,7 +69,7 @@ test('L junction of danger tiles creates a pod at the pivot', () => {
   const s = level(['222', '235', '245']);
   const ev: GameEvent[] = [];
   expect(resolveMatchesOnce(s, { r: 0, c: 0 }, ev)).toBe(true);
-  expect(s.grid[0]![0]).toEqual({ kind: 'pod' });
+  expect(s.grid[0]![0]).toEqual({ kind: 'tile', tier: 4 });
   expect(s.grid[0]![1]).toBeNull();
   expect(s.grid[2]![0]).toBeNull();
   expect(ev.some((e) => e.type === 'merge' && e.anchor.r === 0 && e.anchor.c === 0)).toBe(true);
