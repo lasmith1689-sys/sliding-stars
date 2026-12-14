@@ -45,6 +45,8 @@ try{
  }
  const groups=(await api(`/v1/apps/${appId}/betaGroups?limit=100`)).data;
  report.groups=groups.map(g=>({id:g.id,name:g.attributes.name,internal:g.attributes.isInternalGroup,publicLink:g.attributes.publicLink,publicLinkEnabled:g.attributes.publicLinkEnabled}));
+ // Read-only: which groups actually contain the selected build.
+ if(build)for(const g of report.groups){try{g.hasSelectedBuild=(await api(`/v1/betaGroups/${g.id}/builds?limit=200`)).data.some(b=>b.id===build.id);}catch(e){g.membershipError=String(e.message??e).slice(0,200);}}
  betaDetail=(await api(`/v1/apps/${appId}/betaAppReviewDetail`)).data;
  report.betaContactReady=['contactFirstName','contactLastName','contactPhone','contactEmail'].every(k=>!!betaDetail.attributes[k]);
  const versions=(await api(`/v1/apps/${appId}/appStoreVersions?filter[platform]=IOS&limit=20`)).data;
